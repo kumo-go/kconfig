@@ -1,0 +1,19 @@
+{
+  "app": {
+    "name": "kumo",
+    "debug": true,
+    "version": "1.2.3"
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8080,
+    "timeout": 30.5,
+    "enabled": true
+  },
+  "database": {
+    "driver": "postgres",
+    "host": "localhost",
+    "port": 5432,
+    "max_connections": 100
+  }
+}

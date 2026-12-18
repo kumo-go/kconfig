@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+    <app>
+        <name>kumo</name>
+        <debug>true</debug>
+        <version>1.2.3</version>
+    </app>
+    <server>
+        <host>127.0.0.1</host>
+        <port>8080</port>
+        <timeout>30.5</timeout>
+        <enabled>true</enabled>
+    </server>
+    <database>
+        <driver>postgres</driver>
+        <host>localhost</host>
+        <port>5432</port>
+        <max_connections>100</max_connections>
+    </database>
+</config>
