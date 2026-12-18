@@ -24,6 +24,8 @@ import (
 
 	"github.com/kumo-go/kconfig/viper"
 	"github.com/kumo-go/status"
+
+	"reflect"
 )
 
 type viperConfig struct {
@@ -60,7 +62,7 @@ func (c *viperConfig) Name() string {
 func (c *viperConfig) Clone() Config {
 	v := viper.New()
 
-	if err := v.MergeConfigMap(c.v.AllSettings()); err != nil {
+	if err := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); err != nil {
 		panic(err)
 	}
 
@@ -73,7 +75,7 @@ func (c *viperConfig) GetRaw(key string) (any, status.Status) {
 		return nil, status.NotFoundErrorf("configuration key %q not found", key)
 	}
 
-	return c.v.Get(key), status.OkStatus()
+	return cloneConfigValue(c.v.Get(key)), status.OkStatus()
 }
 
 // GetBool returns the boolean value associated with key.
@@ -138,14 +140,34 @@ func (c *viperConfig) ContainPrefix(prefix string) bool {
 	return false
 }
 
-// Sub returns the configuration subtree associated with key.
+// Sub returns an independent configuration subtree.
 func (c *viperConfig) Sub(key string) Config {
 	sub := c.v.Sub(key)
 	if sub == nil {
 		return nil
 	}
 
-	return newViperConfig(sub, c.name+"."+key)
+	v := viper.New()
+	if err := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); err != nil {
+		panic(err)
+	}
+
+	return newViperConfig(v, c.name+"."+key)
+}
+
+// Sub returns an independent configuration subtree.
+func (c *viperConfigView) Sub(key string) Config {
+	sub := c.v.Sub(key)
+	if sub == nil {
+		return nil
+	}
+
+	v := viper.New()
+	if err := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); err != nil {
+		panic(err)
+	}
+
+	return newViperConfig(v, c.name+"."+key)
 }
 
 // View returns a read-only view over the same underlying Viper instance.
@@ -288,11 +310,9 @@ func (c *viperConfigView) Name() string {
 // Clone creates an independent mutable configuration.
 func (c *viperConfigView) Clone() Config {
 	v := viper.New()
-
-	if err := v.MergeConfigMap(c.v.AllSettings()); err != nil {
+	if err := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); err != nil {
 		panic(err)
 	}
-
 	return newViperConfig(v, c.name)
 }
 
@@ -302,7 +322,7 @@ func (c *viperConfigView) GetRaw(key string) (any, status.Status) {
 		return nil, status.NotFoundErrorf("configuration key %q not found", key)
 	}
 
-	return c.v.Get(key), status.OkStatus()
+	return cloneConfigValue(c.v.Get(key)), status.OkStatus()
 }
 
 // GetBool returns the boolean value associated with key.
@@ -332,7 +352,11 @@ func (c *viperConfigView) Exists(key string) bool {
 
 // Dump writes the effective configuration to path.
 func (c *viperConfigView) Dump(path string) status.Status {
-	return dumpViperConfig(c.v, path)
+	v := viper.New()
+	if err := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); err != nil {
+		return status.InternalErrorf("merge configuration: %v", err)
+	}
+	return dumpViperConfig(v, path)
 }
 
 // ToString returns the effective configuration as indented JSON.
@@ -361,18 +385,12 @@ func (c *viperConfigView) ContainPrefix(prefix string) bool {
 	return false
 }
 
-// Sub returns the configuration subtree associated with key.
-func (c *viperConfigView) Sub(key string) Config {
-	sub := c.v.Sub(key)
-	if sub == nil {
-		return nil
-	}
-
-	return newViperConfig(sub, c.name+"."+key)
-}
-
 // Observe watches the configuration file for changes.
 func (c *viperConfig) Observe(path string) status.Status {
+	if _, err := os.Stat(path); err != nil {
+		return status.InternalErrorf("observe configuration file: %v", err)
+	}
+
 	if path == "" {
 		return status.InvalidArgumentErrorf("configuration file path is empty")
 	}
@@ -381,6 +399,68 @@ func (c *viperConfig) Observe(path string) status.Status {
 	c.v.WatchConfig()
 
 	return status.OkStatus()
+}
+
+func cloneConfigMap(src map[string]any) map[string]any {
+	if src == nil {
+		return nil
+	}
+
+	dst := make(map[string]any, len(src))
+	for key, value := range src {
+		dst[key] = cloneConfigValue(value)
+	}
+	return dst
+}
+
+func cloneConfigValue(value any) any {
+	if value == nil {
+		return nil
+	}
+	return cloneReflectValue(reflect.ValueOf(value)).Interface()
+}
+
+func cloneReflectValue(value reflect.Value) reflect.Value {
+	switch value.Kind() {
+	case reflect.Interface:
+		if value.IsNil() {
+			return reflect.Zero(value.Type())
+		}
+		result := reflect.New(value.Type()).Elem()
+		result.Set(cloneReflectValue(value.Elem()))
+		return result
+
+	case reflect.Map:
+		if value.IsNil() {
+			return reflect.Zero(value.Type())
+		}
+		result := reflect.MakeMapWithSize(value.Type(), value.Len())
+		iter := value.MapRange()
+		for iter.Next() {
+			result.SetMapIndex(iter.Key(), cloneReflectValue(iter.Value()))
+		}
+		return result
+
+	case reflect.Slice:
+		if value.IsNil() {
+			return reflect.Zero(value.Type())
+		}
+		result := reflect.MakeSlice(value.Type(), value.Len(), value.Len())
+		for i := 0; i < value.Len(); i++ {
+			result.Index(i).Set(cloneReflectValue(value.Index(i)))
+		}
+		return result
+
+	case reflect.Array:
+		result := reflect.New(value.Type()).Elem()
+		for i := 0; i < value.Len(); i++ {
+			result.Index(i).Set(cloneReflectValue(value.Index(i)))
+		}
+		return result
+
+	default:
+		return value
+	}
 }
 
 var (

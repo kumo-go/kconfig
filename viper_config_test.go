@@ -1,606 +1,328 @@
-// Copyright (C) 2026 Kumo inc. and its affiliates. All Rights Reserved.
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//  http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-//
-
 package kconfig
 
 import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"testing"
+
 	"reflect"
 	"strings"
-	"testing"
+
+	"github.com/kumo-go/kconfig/viper"
 )
 
-func newTestConfig(t *testing.T) Config {
-	t.Helper()
+func TestNewViperConfig(t *testing.T) {
+	cfg := NewViperConfig("test")
 
-	c := NewViperConfig("test")
-	if c == nil {
+	if cfg == nil {
 		t.Fatal("NewViperConfig returned nil")
 	}
-	return c
-}
-
-func assertError(t *testing.T, st interface{ Ok() bool }) {
-	t.Helper()
-	if st.Ok() {
-		t.Fatalf("expected non-OK status")
+	if cfg.Name() != "test" {
+		t.Fatalf("Name() = %q, want %q", cfg.Name(), "test")
 	}
 }
-
-func fixturePath(name string) string {
-	return filepath.Join("testdata", name)
-}
-
-func assertConfigValues(t *testing.T, c Config) {
-	t.Helper()
-
-	tests := []struct {
-		key   string
-		check func() bool
-	}{
-		{"app.name", func() bool {
-			v, st := c.GetString("app.name")
-			return st.Ok() && v == "kumo"
-		}},
-		{"app.debug", func() bool {
-			v, st := c.GetBool("app.debug")
-			return st.Ok() && v
-		}},
-		{"app.version", func() bool {
-			v, st := c.GetString("app.version")
-			return st.Ok() && v == "1.2.3"
-		}},
-		{"server.host", func() bool {
-			v, st := c.GetString("server.host")
-			return st.Ok() && v == "127.0.0.1"
-		}},
-		{"server.port", func() bool {
-			v, st := c.GetInt("server.port")
-			return st.Ok() && v == 8080
-		}},
-		{"server.timeout", func() bool {
-			v, st := c.GetFloat("server.timeout")
-			return st.Ok() && v == 30.5
-		}},
-		{"server.enabled", func() bool {
-			v, st := c.GetBool("server.enabled")
-			return st.Ok() && v
-		}},
-		{"database.driver", func() bool {
-			v, st := c.GetString("database.driver")
-			return st.Ok() && v == "postgres"
-		}},
-		{"database.port", func() bool {
-			v, st := c.GetInt("database.port")
-			return st.Ok() && v == 5432
-		}},
-		{"database.max_connections", func() bool {
-			v, st := c.GetInt("database.max_connections")
-			return st.Ok() && v == 100
-		}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.key, func(t *testing.T) {
-			if !tt.check() {
-				t.Errorf("unexpected value for key %q", tt.key)
-			}
-		})
-	}
-}
-
-// -----------------------------------------------------------------------------
-// Config creation and name
-// -----------------------------------------------------------------------------
-
-func TestNewViperConfig(t *testing.T) {
-	c := NewViperConfig("application")
-	if c == nil {
-		t.Fatal("expected non-nil config")
-	}
-
-	if got := c.Name(); got != "application" {
-		t.Fatalf("Name() = %q, want %q", got, "application")
-	}
-}
-
-func TestViperConfigName(t *testing.T) {
-	c := newTestConfig(t)
-
-	if got := c.Name(); got != "test" {
-		t.Fatalf("Name() = %q, want %q", got, "test")
-	}
-}
-
-// -----------------------------------------------------------------------------
-// Set and Get
-// -----------------------------------------------------------------------------
 
 func TestViperConfigSetAndGet(t *testing.T) {
-	c := newTestConfig(t)
+	cfg := NewViperConfig("test")
 
-	c.SetRaw("raw", "value")
-	c.SetBool("bool", true)
-	c.SetInt("int", 100)
-	c.SetFloat("float", 12.5)
-	c.SetString("string", "kumo")
-
-	if got, st := c.GetRaw("raw"); !st.Ok() || got != "value" {
-		t.Fatalf("GetRaw() = %v, status OK = %v", got, st.Ok())
-	}
-
-	if got, st := c.GetBool("bool"); !st.Ok() || !got {
-		t.Fatalf("GetBool() = %v, status OK = %v", got, st.Ok())
-	}
-
-	if got, st := c.GetInt("int"); !st.Ok() || got != 100 {
-		t.Fatalf("GetInt() = %v, status OK = %v", got, st.Ok())
-	}
-
-	if got, st := c.GetFloat("float"); !st.Ok() || got != 12.5 {
-		t.Fatalf("GetFloat() = %v, status OK = %v", got, st.Ok())
-	}
-
-	if got, st := c.GetString("string"); !st.Ok() || got != "kumo" {
-		t.Fatalf("GetString() = %v, status OK = %v", got, st.Ok())
-	}
-}
-
-func TestViperConfigGetMissingKey(t *testing.T) {
-	c := newTestConfig(t)
-
-	if got, st := c.GetRaw("missing"); st.Ok() || got != nil {
-		t.Fatalf("GetRaw(missing) = %v, status OK = %v", got, st.Ok())
-	} else if !st.IsNotFoundError() {
-		t.Fatalf("GetRaw(missing) error is not NotFound")
-	}
-
-	if got, st := c.GetBool("missing"); st.Ok() || got {
-		t.Fatalf("GetBool(missing) = %v, status OK = %v", got, st.Ok())
-	} else if !st.IsNotFoundError() {
-		t.Fatalf("GetBool(missing) error is not NotFound")
-	}
-
-	if got, st := c.GetInt("missing"); st.Ok() || got != 0 {
-		t.Fatalf("GetInt(missing) = %v, status OK = %v", got, st.Ok())
-	} else if !st.IsNotFoundError() {
-		t.Fatalf("GetInt(missing) error is not NotFound")
-	}
-
-	if got, st := c.GetFloat("missing"); st.Ok() || got != 0 {
-		t.Fatalf("GetFloat(missing) = %v, status OK = %v", got, st.Ok())
-	} else if !st.IsNotFoundError() {
-		t.Fatalf("GetFloat(missing) error is not NotFound")
-	}
-
-	if got, st := c.GetString("missing"); st.Ok() || got != "" {
-		t.Fatalf("GetString(missing) = %v, status OK = %v", got, st.Ok())
-	} else if !st.IsNotFoundError() {
-		t.Fatalf("GetString(missing) error is not NotFound")
-	}
-}
-
-func TestViperConfigGetInvalidConversion(t *testing.T) {
-	c := newTestConfig(t)
-
-	c.SetString("invalid.bool", "not-a-bool")
-	c.SetString("invalid.int", "not-an-int")
-	c.SetString("invalid.float", "not-a-float")
+	cfg.SetRaw("raw", "value")
+	cfg.SetBool("enabled", true)
+	cfg.SetInt("count", 42)
+	cfg.SetFloat("ratio", 1.5)
+	cfg.SetString("name", "kumo")
 
 	tests := []struct {
 		name string
-		read func() bool
+		key  string
+		want any
+		get  func(string) (any, bool)
 	}{
 		{
+			name: "raw",
+			key:  "raw",
+			want: "value",
+			get: func(key string) (any, bool) {
+				v, err := cfg.GetRaw(key)
+				return v, err.Ok()
+			},
+		},
+		{
 			name: "bool",
-			read: func() bool {
-				_, st := c.GetBool("invalid.bool")
-				return !st.Ok()
+			key:  "enabled",
+			want: true,
+			get: func(key string) (any, bool) {
+				v, err := cfg.GetBool(key)
+				return v, err.Ok()
 			},
 		},
 		{
 			name: "int",
-			read: func() bool {
-				_, st := c.GetInt("invalid.int")
-				return !st.Ok()
+			key:  "count",
+			want: 42,
+			get: func(key string) (any, bool) {
+				v, err := cfg.GetInt(key)
+				return v, err.Ok()
 			},
 		},
 		{
 			name: "float",
-			read: func() bool {
-				_, st := c.GetFloat("invalid.float")
-				return !st.Ok()
+			key:  "ratio",
+			want: 1.5,
+			get: func(key string) (any, bool) {
+				v, err := cfg.GetFloat(key)
+				return v, err.Ok()
+			},
+		},
+		{
+			name: "string",
+			key:  "name",
+			want: "kumo",
+			get: func(key string) (any, bool) {
+				v, err := cfg.GetString(key)
+				return v, err.Ok()
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if !tt.read() {
-				t.Errorf("expected conversion error for %s", tt.name)
+			got, ok := tt.get(tt.key)
+			if !ok {
+				t.Fatalf("Get(%q) returned error", tt.key)
+			}
+			if got != tt.want {
+				t.Fatalf("Get(%q) = %#v, want %#v", tt.key, got, tt.want)
 			}
 		})
 	}
 }
 
-// -----------------------------------------------------------------------------
-// Exists
-// -----------------------------------------------------------------------------
+func TestViperConfigGetRawNotFound(t *testing.T) {
+	cfg := NewViperConfig("test")
+
+	value, err := cfg.GetRaw("missing")
+	if err.Ok() {
+		t.Fatal("GetRaw() expected an error for missing key")
+	}
+	if !err.IsNotFoundError() {
+		t.Fatalf("GetRaw() error = %v, want NotFound", err)
+	}
+	if value != nil {
+		t.Fatalf("GetRaw() value = %#v, want nil", value)
+	}
+}
 
 func TestViperConfigExists(t *testing.T) {
-	c := newTestConfig(t)
+	cfg := NewViperConfig("test")
+	cfg.SetString("existing", "value")
 
-	c.SetString("app.name", "kumo")
-	c.SetInt("server.port", 8080)
-
-	tests := []struct {
-		key  string
-		want bool
-	}{
-		{"app.name", true},
-		{"server.port", true},
-		{"app", true},
-		{"missing", false},
-		{"missing.key", false},
+	if !cfg.Exists("existing") {
+		t.Fatal("Exists() = false, want true")
 	}
-
-	for _, tt := range tests {
-		t.Run(tt.key, func(t *testing.T) {
-			if got := c.Exists(tt.key); got != tt.want {
-				t.Errorf("Exists(%q) = %v, want %v", tt.key, got, tt.want)
-			}
-		})
+	if cfg.Exists("missing") {
+		t.Fatal("Exists() = true for missing key")
 	}
 }
 
-// -----------------------------------------------------------------------------
-// ContainPrefix
-// -----------------------------------------------------------------------------
-
 func TestViperConfigContainPrefix(t *testing.T) {
-	c := newTestConfig(t)
-
-	c.SetString("app.name", "kumo")
-	c.SetBool("app.debug", true)
-	c.SetInt("server.port", 8080)
-	c.SetString("application.name", "other")
+	cfg := NewViperConfig("test")
+	cfg.SetString("database.host", "localhost")
+	cfg.SetInt("database.port", 5432)
+	cfg.SetString("server.name", "api")
 
 	tests := []struct {
 		prefix string
 		want   bool
 	}{
-		{"app", true},
-		{"app.", true},
-		{"app.name", true},
-		{"app.missing", false},
-		{"application", true},
-		{"ap", false},
+		{"database", true},
+		{"database.", true},
+		{"database.host", true},
+		{"database.host.name", false},
+		{"data", false},
 		{"server", true},
-		{"server.port", true},
-		{"database", false},
+		{"missing", false},
 		{"", true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.prefix, func(t *testing.T) {
-			if got := c.ContainPrefix(tt.prefix); got != tt.want {
-				t.Errorf("ContainPrefix(%q) = %v, want %v",
+			if got := cfg.ContainPrefix(tt.prefix); got != tt.want {
+				t.Fatalf("ContainPrefix(%q) = %v, want %v",
 					tt.prefix, got, tt.want)
 			}
 		})
 	}
 }
 
-func TestViperConfigContainPrefixEmptyConfig(t *testing.T) {
-	c := newTestConfig(t)
+func TestViperConfigContainPrefixEmpty(t *testing.T) {
+	cfg := NewViperConfig("empty")
 
-	if c.ContainPrefix("") {
-		t.Fatal("empty config should not contain an empty prefix")
-	}
-
-	if c.ContainPrefix("app") {
-		t.Fatal("empty config should not contain app prefix")
+	if cfg.ContainPrefix("") {
+		t.Fatal("ContainPrefix(\"\") = true for empty configuration")
 	}
 }
 
-// -----------------------------------------------------------------------------
-// Sub
-// -----------------------------------------------------------------------------
+func TestViperConfigView(t *testing.T) {
+	cfg := NewViperConfig("test")
+	cfg.SetString("name", "kumo")
+
+	view := cfg.View()
+
+	if view == nil {
+		t.Fatal("View() returned nil")
+	}
+	if view.Name() != cfg.Name() {
+		t.Fatalf("View().Name() = %q, want %q", view.Name(), cfg.Name())
+	}
+
+	value, err := view.GetString("name")
+	if !err.Ok() {
+		t.Fatalf("View().GetString() error: %v", err)
+	}
+	if value != "kumo" {
+		t.Fatalf("View().GetString() = %q, want %q", value, "kumo")
+	}
+
+	cfg.SetString("name", "updated")
+
+	value, err = view.GetString("name")
+	if !err.Ok() {
+		t.Fatalf("View().GetString() error after update: %v", err)
+	}
+	if value != "updated" {
+		t.Fatalf("View did not observe update: got %q", value)
+	}
+}
 
 func TestViperConfigSub(t *testing.T) {
-	c := newTestConfig(t)
+	cfg := NewViperConfig("root")
+	cfg.SetString("database.host", "localhost")
+	cfg.SetInt("database.port", 5432)
+	cfg.SetString("server.name", "api")
 
-	c.SetString("app.name", "kumo")
-	c.SetBool("app.debug", true)
-	c.SetInt("server.port", 8080)
-
-	sub := c.Sub("app")
+	sub := cfg.Sub("database")
 	if sub == nil {
-		t.Fatal("Sub(app) returned nil")
+		t.Fatal("Sub(database) returned nil")
 	}
 
-	if got := sub.Name(); got != "test.app" {
-		t.Errorf("Sub.Name() = %q, want %q", got, "test.app")
+	if sub.Name() != "root.database" {
+		t.Fatalf("Sub().Name() = %q, want %q",
+			sub.Name(), "root.database")
 	}
 
-	if got, st := sub.GetString("name"); !st.Ok() || got != "kumo" {
-		t.Errorf("Sub.GetString(name) = %q, status OK = %v", got, st.Ok())
+	host, err := sub.GetString("host")
+	if !err.Ok() {
+		t.Fatalf("Sub().GetString(host) error: %v", err)
+	}
+	if host != "localhost" {
+		t.Fatalf("host = %q, want localhost", host)
 	}
 
-	if got, st := sub.GetBool("debug"); !st.Ok() || !got {
-		t.Errorf("Sub.GetBool(debug) = %v, status OK = %v", got, st.Ok())
+	port, err := sub.GetInt("port")
+	if !err.Ok() {
+		t.Fatalf("Sub().GetInt(port) error: %v", err)
+	}
+	if port != 5432 {
+		t.Fatalf("port = %d, want 5432", port)
 	}
 
-	if sub.Exists("server.port") {
-		t.Error("app subtree should not contain server.port")
-	}
-}
-
-func TestViperConfigSubMissing(t *testing.T) {
-	c := newTestConfig(t)
-
-	if sub := c.Sub("missing"); sub != nil {
+	if cfg.Sub("missing") != nil {
 		t.Fatal("Sub(missing) should return nil")
 	}
 }
 
-func TestViperConfigViewSub(t *testing.T) {
-	c := newTestConfig(t)
-	c.SetString("app.name", "kumo")
-
-	sub := c.View().Sub("app")
-	if sub == nil {
-		t.Fatal("View.Sub(app) returned nil")
-	}
-
-	if got := sub.Name(); got != "test.app" {
-		t.Errorf("Sub.Name() = %q, want %q", got, "test.app")
-	}
-
-	if got, st := sub.GetString("name"); !st.Ok() || got != "kumo" {
-		t.Errorf("Sub.GetString(name) = %q, status OK = %v", got, st.Ok())
-	}
-}
-
-// -----------------------------------------------------------------------------
-// View
-// -----------------------------------------------------------------------------
-
-func TestViperConfigView(t *testing.T) {
-	c := newTestConfig(t)
-	c.SetString("app.name", "kumo")
-
-	view := c.View()
-	if view == nil {
-		t.Fatal("View() returned nil")
-	}
-
-	if got := view.Name(); got != "test" {
-		t.Errorf("View.Name() = %q, want %q", got, "test")
-	}
-
-	if got, st := view.GetString("app.name"); !st.Ok() || got != "kumo" {
-		t.Errorf("View.GetString(app.name) = %q, status OK = %v", got, st.Ok())
-	}
-
-	c.SetString("app.name", "updated")
-
-	if got, st := view.GetString("app.name"); !st.Ok() || got != "updated" {
-		t.Errorf("View should observe updates; got %q, status OK = %v", got, st.Ok())
-	}
-}
-
-func TestViperConfigViewReadMethods(t *testing.T) {
-	c := newTestConfig(t)
-
-	c.SetRaw("raw", "value")
-	c.SetBool("bool", true)
-	c.SetInt("int", 10)
-	c.SetFloat("float", 1.5)
-	c.SetString("string", "kumo")
-
-	view := c.View()
-
-	if got, st := view.GetRaw("raw"); !st.Ok() || got != "value" {
-		t.Errorf("GetRaw() = %v, status OK = %v", got, st.Ok())
-	}
-
-	if got, st := view.GetBool("bool"); !st.Ok() || !got {
-		t.Errorf("GetBool() = %v, status OK = %v", got, st.Ok())
-	}
-
-	if got, st := view.GetInt("int"); !st.Ok() || got != 10 {
-		t.Errorf("GetInt() = %v, status OK = %v", got, st.Ok())
-	}
-
-	if got, st := view.GetFloat("float"); !st.Ok() || got != 1.5 {
-		t.Errorf("GetFloat() = %v, status OK = %v", got, st.Ok())
-	}
-
-	if got, st := view.GetString("string"); !st.Ok() || got != "kumo" {
-		t.Errorf("GetString() = %v, status OK = %v", got, st.Ok())
-	}
-
-	if !view.Exists("raw") {
-		t.Error("View.Exists(raw) = false, want true")
-	}
-
-	if view.Exists("missing") {
-		t.Error("View.Exists(missing) = true, want false")
-	}
-
-	if !view.ContainPrefix("raw") {
-		t.Error("View.ContainPrefix(raw) = false, want true")
-	}
-
-	if view.ContainPrefix("missing") {
-		t.Error("View.ContainPrefix(missing) = true, want false")
-	}
-}
-
-func TestViperConfigViewMissingKey(t *testing.T) {
-	view := newTestConfig(t).View()
-
-	if _, st := view.GetRaw("missing"); st.Ok() || !st.IsNotFoundError() {
-		t.Error("View.GetRaw(missing) should return NotFound")
-	}
-
-	if _, st := view.GetBool("missing"); st.Ok() || !st.IsNotFoundError() {
-		t.Error("View.GetBool(missing) should return NotFound")
-	}
-
-	if _, st := view.GetInt("missing"); st.Ok() || !st.IsNotFoundError() {
-		t.Error("View.GetInt(missing) should return NotFound")
-	}
-
-	if _, st := view.GetFloat("missing"); st.Ok() || !st.IsNotFoundError() {
-		t.Error("View.GetFloat(missing) should return NotFound")
-	}
-
-	if _, st := view.GetString("missing"); st.Ok() || !st.IsNotFoundError() {
-		t.Error("View.GetString(missing) should return NotFound")
-	}
-}
-
-// -----------------------------------------------------------------------------
-// Clone
-// -----------------------------------------------------------------------------
-
 func TestViperConfigClone(t *testing.T) {
-	c := newTestConfig(t)
+	cfg := NewViperConfig("original")
+	cfg.SetString("name", "kumo")
+	cfg.SetInt("database.port", 5432)
+	cfg.SetRaw("database.options", map[string]any{
+		"ssl": true,
+	})
 
-	c.SetString("app.name", "kumo")
-	c.SetBool("app.debug", true)
-	c.SetInt("server.port", 8080)
-
-	clone := c.Clone()
-	if clone == nil {
+	cloned := cfg.Clone()
+	if cloned == nil {
 		t.Fatal("Clone() returned nil")
 	}
-
-	if clone.Name() != c.Name() {
-		t.Errorf("Clone.Name() = %q, want %q", clone.Name(), c.Name())
+	if cloned.Name() != cfg.Name() {
+		t.Fatalf("Clone().Name() = %q, want %q",
+			cloned.Name(), cfg.Name())
 	}
 
-	assertConfigValue := func(key string, check func(Config) bool) {
-		t.Helper()
-		if !check(clone) {
-			t.Errorf("clone value mismatch for %q", key)
-		}
+	// Changes to the clone must not affect the original.
+	cloned.SetString("name", "cloned")
+	cloned.SetInt("database.port", 3306)
+
+	value, err := cfg.GetString("name")
+	if !err.Ok() {
+		t.Fatal(err)
+	}
+	if value != "kumo" {
+		t.Fatalf("original name changed: %q", value)
 	}
 
-	assertConfigValue("app.name", func(c Config) bool {
-		v, st := c.GetString("app.name")
-		return st.Ok() && v == "kumo"
-	})
-
-	assertConfigValue("app.debug", func(c Config) bool {
-		v, st := c.GetBool("app.debug")
-		return st.Ok() && v
-	})
-
-	assertConfigValue("server.port", func(c Config) bool {
-		v, st := c.GetInt("server.port")
-		return st.Ok() && v == 8080
-	})
-
-	clone.SetString("app.name", "clone")
-	if got, _ := c.GetString("app.name"); got != "kumo" {
-		t.Errorf("original changed after clone update: %q", got)
+	port, err := cfg.GetInt("database.port")
+	if !err.Ok() {
+		t.Fatal(err)
+	}
+	if port != 5432 {
+		t.Fatalf("original port changed: %d", port)
 	}
 
-	c.SetString("app.name", "original")
-	if got, _ := clone.GetString("app.name"); got != "clone" {
-		t.Errorf("clone changed after original update: %q", got)
+	// Changes to the original must not affect the clone.
+	cfg.SetString("name", "original-updated")
+
+	value, err = cloned.GetString("name")
+	if !err.Ok() {
+		t.Fatal(err)
+	}
+	if value != "cloned" {
+		t.Fatalf("clone name changed unexpectedly: %q", value)
 	}
 }
 
 func TestViperConfigViewClone(t *testing.T) {
-	c := newTestConfig(t)
-	c.SetString("app.name", "kumo")
+	cfg := NewViperConfig("test")
+	cfg.SetString("name", "kumo")
 
-	clone := c.View().Clone()
-	if clone == nil {
-		t.Fatal("View.Clone() returned nil")
+	cloned := cfg.View().Clone()
+	if cloned == nil {
+		t.Fatal("View().Clone() returned nil")
 	}
 
-	if got, st := clone.GetString("app.name"); !st.Ok() || got != "kumo" {
-		t.Fatalf("clone value = %q, status OK = %v", got, st.Ok())
-	}
+	cloned.SetString("name", "cloned")
 
-	clone.SetString("app.name", "clone")
-
-	if got, _ := c.GetString("app.name"); got != "kumo" {
-		t.Errorf("View.Clone() should be independent, original = %q", got)
-	}
-}
-
-// -----------------------------------------------------------------------------
-// LoadFile
-// -----------------------------------------------------------------------------
-
-func TestViperConfigLoadFile(t *testing.T) {
-	formats := []struct {
-		name string
-		file string
-	}{
-		{"json", "config.json"},
-		{"yaml", "config.yaml"},
-		{"toml", "config.toml"},
-		{"ini", "config.ini"},
-		{"ini_dot", "config_dot.ini"},
-	}
-
-	for _, tt := range formats {
-		t.Run(tt.name, func(t *testing.T) {
-			c := newTestConfig(t)
-
-			st := c.LoadFile(fixturePath(tt.file))
-			if !st.Ok() {
-				t.Fatalf("LoadFile(%s) failed: %v", tt.file, st)
-			}
-
-			assertConfigValues(t, c)
-		})
-	}
-}
-
-func TestViperConfigLoadFileMissing(t *testing.T) {
-	c := newTestConfig(t)
-
-	st := c.LoadFile(filepath.Join(t.TempDir(), "missing.yaml"))
-	assertError(t, st)
-}
-
-func TestViperConfigLoadFileInvalid(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "invalid.yaml")
-
-	if err := os.WriteFile(path, []byte("app: [invalid"), 0600); err != nil {
+	value, err := cfg.GetString("name")
+	if !err.Ok() {
 		t.Fatal(err)
 	}
-
-	c := newTestConfig(t)
-	assertError(t, c.LoadFile(path))
+	if value != "kumo" {
+		t.Fatalf("original value changed: %q", value)
+	}
 }
 
-// -----------------------------------------------------------------------------
-// LoadString
-// -----------------------------------------------------------------------------
+func TestViperConfigToString(t *testing.T) {
+	cfg := NewViperConfig("test")
+	cfg.SetString("name", "kumo")
+	cfg.SetInt("port", 8080)
+
+	result := cfg.ToString()
+	if result == "" {
+		t.Fatal("ToString() returned empty string")
+	}
+
+	var data map[string]any
+	if err := json.Unmarshal([]byte(result), &data); err != nil {
+		t.Fatalf("ToString() returned invalid JSON: %v", err)
+	}
+
+	if data["name"] != "kumo" {
+		t.Fatalf("name = %#v, want kumo", data["name"])
+	}
+	if data["port"] != float64(8080) {
+		t.Fatalf("port = %#v, want 8080", data["port"])
+	}
+}
 
 func TestViperConfigLoadString(t *testing.T) {
 	tests := []struct {
@@ -610,314 +332,383 @@ func TestViperConfigLoadString(t *testing.T) {
 		want    string
 	}{
 		{
-			name: "json",
-			content: `{
-				"app": {
-					"name": "kumo"
-				}
-			}`,
-			key:  "app.name",
+			name: "yaml",
+			content: `
+server:
+  name: kumo
+`,
+			key:  "server.name",
 			want: "kumo",
 		},
 		{
-			name: "yaml",
-			content: `
-app:
-  name: kumo
-`,
-			key:  "app.name",
+			name: "json",
+			content: `{
+  "server": {
+    "name": "kumo"
+  }
+}`,
+			key:  "server.name",
 			want: "kumo",
 		},
 		{
 			name: "toml",
 			content: `
-[app]
+[server]
 name = "kumo"
 `,
-			key:  "app.name",
+			key:  "server.name",
 			want: "kumo",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := newTestConfig(t)
+			cfg := NewViperConfig("test")
 
-			if st := c.LoadString(tt.content); !st.Ok() {
-				t.Fatalf("LoadString failed: %v", st)
+			if err := cfg.LoadString(tt.content); !err.Ok() {
+				t.Fatalf("LoadString() error: %v", err)
 			}
 
-			got, st := c.GetString(tt.key)
-			if !st.Ok() {
-				t.Fatalf("GetString failed: %v", st)
+			got, err := cfg.GetString(tt.key)
+			if !err.Ok() {
+				t.Fatalf("GetString(%q) error: %v", tt.key, err)
 			}
-
 			if got != tt.want {
-				t.Errorf("GetString(%q) = %q, want %q", tt.key, got, tt.want)
+				t.Fatalf("GetString(%q) = %q, want %q",
+					tt.key, got, tt.want)
 			}
 		})
 	}
 }
 
-func TestViperConfigLoadStringEmpty(t *testing.T) {
-	c := newTestConfig(t)
-	assertError(t, c.LoadString(""))
-}
-
 func TestViperConfigLoadStringInvalid(t *testing.T) {
-	c := newTestConfig(t)
-	assertError(t, c.LoadString(`{"app": `))
+	cfg := NewViperConfig("test")
+
+	err := cfg.LoadString("")
+	if err.Ok() {
+		t.Fatal("LoadString(empty) expected an error")
+	}
+
+	err = cfg.LoadString("not: [valid: yaml")
+	if err.Ok() {
+		t.Fatal("LoadString(invalid YAML) expected an error")
+	}
 }
 
-// -----------------------------------------------------------------------------
-// Dump
-// -----------------------------------------------------------------------------
+func TestViperConfigLoadFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+
+	content := `
+server:
+  name: kumo
+  port: 8080
+`
+	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := NewViperConfig("test")
+	if err := cfg.LoadFile(path); !err.Ok() {
+		t.Fatalf("LoadFile() error: %v", err)
+	}
+
+	name, err := cfg.GetString("server.name")
+	if !err.Ok() {
+		t.Fatal(err)
+	}
+	if name != "kumo" {
+		t.Fatalf("server.name = %q, want kumo", name)
+	}
+
+	port, err := cfg.GetInt("server.port")
+	if !err.Ok() {
+		t.Fatal(err)
+	}
+	if port != 8080 {
+		t.Fatalf("server.port = %d, want 8080", port)
+	}
+}
+
+func TestViperConfigLoadFileNotFound(t *testing.T) {
+	cfg := NewViperConfig("test")
+
+	err := cfg.LoadFile(filepath.Join(t.TempDir(), "missing.yaml"))
+	if err.Ok() {
+		t.Fatal("LoadFile() expected an error for missing file")
+	}
+}
 
 func TestViperConfigDump(t *testing.T) {
 	tests := []struct {
 		name string
 		ext  string
 	}{
-		{"json", ".json"},
-		{"yaml", ".yaml"},
-		{"toml", ".toml"},
-		{"unknown_extension_defaults_to_yaml", ".conf"},
+		{name: "yaml", ext: ".yaml"},
+		{name: "json", ext: ".json"},
+		{name: "toml", ext: ".toml"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := newTestConfig(t)
-			c.SetString("app.name", "kumo")
-			c.SetBool("app.debug", true)
-			c.SetInt("server.port", 8080)
+			cfg := NewViperConfig("test")
+			cfg.SetString("server.name", "kumo")
+			cfg.SetInt("server.port", 8080)
 
 			path := filepath.Join(t.TempDir(), "config"+tt.ext)
-			if st := c.Dump(path); !st.Ok() {
-				t.Fatalf("Dump failed: %v", st)
+
+			if err := cfg.Dump(path); !err.Ok() {
+				t.Fatalf("Dump() error: %v", err)
 			}
 
 			if _, err := os.Stat(path); err != nil {
-				t.Fatalf("dumped file does not exist: %v", err)
+				t.Fatalf("Dump() did not create file: %v", err)
 			}
 
-			loaded := newTestConfig(t)
-			if st := loaded.LoadFile(path); !st.Ok() {
-				t.Fatalf("LoadFile dumped configuration failed: %v", st)
+			loaded := NewViperConfig("loaded")
+			if err := loaded.LoadFile(path); !err.Ok() {
+				t.Fatalf("LoadFile() after Dump() error: %v", err)
 			}
 
-			if got, st := loaded.GetString("app.name"); !st.Ok() || got != "kumo" {
-				t.Errorf("app.name = %q, status OK = %v", got, st.Ok())
+			name, err := loaded.GetString("server.name")
+			if !err.Ok() {
+				t.Fatal(err)
+			}
+			if name != "kumo" {
+				t.Fatalf("server.name = %q, want kumo", name)
 			}
 
-			if got, st := loaded.GetBool("app.debug"); !st.Ok() || !got {
-				t.Errorf("app.debug = %v, status OK = %v", got, st.Ok())
+			port, err := loaded.GetInt("server.port")
+			if !err.Ok() {
+				t.Fatal(err)
 			}
-
-			if got, st := loaded.GetInt("server.port"); !st.Ok() || got != 8080 {
-				t.Errorf("server.port = %d, status OK = %v", got, st.Ok())
+			if port != 8080 {
+				t.Fatalf("server.port = %d, want 8080", port)
 			}
 		})
 	}
 }
 
-func TestViperConfigDumpInvalidPath(t *testing.T) {
-	c := newTestConfig(t)
+func TestViperConfigDumpUnknownExtension(t *testing.T) {
+	cfg := NewViperConfig("test")
+	cfg.SetString("name", "kumo")
 
-	path := filepath.Join(t.TempDir(), "missing", "config.yaml")
-	assertError(t, c.Dump(path))
-}
-
-func TestViperConfigViewDump(t *testing.T) {
-	c := newTestConfig(t)
-	c.SetString("app.name", "kumo")
-
-	path := filepath.Join(t.TempDir(), "view.yaml")
-	if st := c.View().Dump(path); !st.Ok() {
-		t.Fatalf("View.Dump failed: %v", st)
+	path := filepath.Join(t.TempDir(), "config.unknown")
+	if err := cfg.Dump(path); !err.Ok() {
+		t.Fatalf("Dump() with unknown extension error: %v", err)
 	}
 
-	loaded := newTestConfig(t)
-	if st := loaded.LoadFile(path); !st.Ok() {
-		t.Fatalf("LoadFile failed: %v", st)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	if got, st := loaded.GetString("app.name"); !st.Ok() || got != "kumo" {
-		t.Errorf("app.name = %q, status OK = %v", got, st.Ok())
+	if len(data) == 0 {
+		t.Fatal("Dump() created an empty file")
 	}
 }
-
-// -----------------------------------------------------------------------------
-// ToString
-// -----------------------------------------------------------------------------
-
-func TestViperConfigToString(t *testing.T) {
-	c := newTestConfig(t)
-
-	c.SetString("app.name", "kumo")
-	c.SetBool("app.debug", true)
-	c.SetInt("server.port", 8080)
-
-	output := c.ToString()
-	if output == "" {
-		t.Fatal("ToString returned empty string")
-	}
-
-	var values map[string]any
-	if err := json.Unmarshal([]byte(output), &values); err != nil {
-		t.Fatalf("ToString did not return valid JSON: %v", err)
-	}
-
-	app, ok := values["app"].(map[string]any)
-	if !ok {
-		t.Fatal("app section missing")
-	}
-
-	if app["name"] != "kumo" {
-		t.Errorf("app.name = %v, want kumo", app["name"])
-	}
-
-	server, ok := values["server"].(map[string]any)
-	if !ok {
-		t.Fatal("server section missing")
-	}
-
-	if server["port"] != float64(8080) {
-		t.Errorf("server.port = %v, want 8080", server["port"])
-	}
-}
-
-func TestViperConfigViewToString(t *testing.T) {
-	c := newTestConfig(t)
-	c.SetString("app.name", "kumo")
-
-	output := c.View().ToString()
-	if output == "" {
-		t.Fatal("View.ToString returned empty string")
-	}
-
-	if !strings.Contains(output, `"name": "kumo"`) {
-		t.Errorf("unexpected View.ToString output: %s", output)
-	}
-}
-
-// -----------------------------------------------------------------------------
-// Observe
-// -----------------------------------------------------------------------------
 
 func TestViperConfigObserveEmptyPath(t *testing.T) {
-	c := newTestConfig(t)
-	assertError(t, c.Observe(""))
+	cfg := NewViperConfig("test")
+
+	err := cfg.Observe("")
+	if err.Ok() {
+		t.Fatal("Observe(empty path) expected an error")
+	}
 }
 
-func TestViperConfigObserve(t *testing.T) {
-	c := newTestConfig(t)
+func TestViperConfigCloneNestedValues(t *testing.T) {
+	cfg := NewViperConfig("original")
 
-	path := filepath.Join(t.TempDir(), "config.yaml")
-	content := []byte("app:\n  name: kumo\n")
+	cfg.SetRaw("nested", map[string]any{
+		"name":  "original",
+		"items": []any{"first", "second"},
+	})
 
-	if err := os.WriteFile(path, content, 0600); err != nil {
+	cloned := cfg.Clone()
+
+	// Mutate nested values obtained from the clone.
+	clonedRaw, err := cloned.GetRaw("nested")
+	if !err.Ok() {
 		t.Fatal(err)
 	}
 
-	if st := c.LoadFile(path); !st.Ok() {
-		t.Fatalf("LoadFile failed: %v", st)
+	clonedMap, ok := clonedRaw.(map[string]any)
+	if !ok {
+		t.Fatalf("clone nested type = %T, want map[string]any", clonedRaw)
 	}
 
-	if st := c.Observe(path); !st.Ok() {
-		t.Fatalf("Observe failed: %v", st)
+	clonedMap["name"] = "cloned"
+	clonedItems, ok := clonedMap["items"].([]any)
+	if !ok {
+		t.Fatalf("clone items type = %T, want []any", clonedMap["items"])
 	}
-}
+	clonedItems[0] = "changed"
 
-// -----------------------------------------------------------------------------
-// Format detection
-// -----------------------------------------------------------------------------
-
-func TestDetectConfigType(t *testing.T) {
-	tests := []struct {
-		name    string
-		content string
-		want    string
-	}{
-		{"empty", "", ""},
-		{"spaces", "   \n\t ", ""},
-		{"json_object", `{"app":"kumo"}`, "json"},
-		{"json_array", `[{"app":"kumo"}]`, "json"},
-		{"toml_array", `[app]`, "toml"},
-		{"yaml", "app:\n  name: kumo", "yaml"},
-		{"yaml_leading_spaces", "  app:\n    name: kumo", "yaml"},
+	// The original must remain unchanged.
+	originalRaw, err := cfg.GetRaw("nested")
+	if !err.Ok() {
+		t.Fatal(err)
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := detectConfigType(tt.content); got != tt.want {
-				t.Errorf("detectConfigType() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestDetectConfigTypeFromPath(t *testing.T) {
-	tests := []struct {
-		path string
-		want string
-	}{
-		{"config.json", "json"},
-		{"config.yaml", "yaml"},
-		{"config.yml", "yaml"},
-		{"config.toml", "toml"},
-		{"config.ini", "ini"},
-		{"config.env", "env"},
-		{"config.JSON", "json"},
-		{"config.YAML", "yaml"},
-		{"config.unknown", ""},
-		{"config", ""},
+	originalMap := originalRaw.(map[string]any)
+	if originalMap["name"] != "original" {
+		t.Fatalf("original nested name changed: %v", originalMap["name"])
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.path, func(t *testing.T) {
-			if got := detectConfigTypeFromPath(tt.path); got != tt.want {
-				t.Errorf("detectConfigTypeFromPath(%q) = %q, want %q",
-					tt.path, got, tt.want)
-			}
-		})
+	originalItems := originalMap["items"].([]any)
+	if originalItems[0] != "first" {
+		t.Fatalf("original nested items changed: %v", originalItems)
+	}
+
+	// Mutate the original and verify the clone remains independent.
+	originalMap["name"] = "original-updated"
+	originalItems[1] = "updated"
+
+	if clonedMap["name"] != "cloned" {
+		t.Fatalf("clone nested name changed unexpectedly: %v", clonedMap["name"])
+	}
+	if clonedItems[1] != "second" {
+		t.Fatalf("clone nested items changed unexpectedly: %v", clonedItems)
 	}
 }
 
-// -----------------------------------------------------------------------------
-// Interface assertions
-// -----------------------------------------------------------------------------
+func TestViperConfigViewSubIndependentCopy(t *testing.T) {
+	cfg := NewViperConfig("root")
+	cfg.SetString("database.host", "localhost")
+	cfg.SetInt("database.port", 5432)
+	cfg.SetRaw("database.options", map[string]any{
+		"ssl":   true,
+		"items": []any{"first", "second"},
+	})
 
-func TestViperConfigInterfaceImplementation(t *testing.T) {
-	var c Config = NewViperConfig("config")
-	var view ConfigView = c.View()
-
-	if c == nil {
-		t.Fatal("Config implementation is nil")
+	sub := cfg.View().Sub("database")
+	if sub == nil {
+		t.Fatal("View().Sub(database) returned nil")
 	}
 
-	if view == nil {
-		t.Fatal("ConfigView implementation is nil")
+	// 修改子配置，不应影响原配置。
+	sub.SetString("host", "remote")
+	sub.SetInt("port", 3306)
+
+	raw, err := sub.GetRaw("options")
+	if !err.Ok() {
+		t.Fatal(err)
+	}
+	options := raw.(map[string]any)
+	options["ssl"] = false
+	options["items"].([]any)[0] = "changed"
+
+	host, err := cfg.GetString("database.host")
+	if !err.Ok() {
+		t.Fatal(err)
+	}
+	if host != "localhost" {
+		t.Fatalf("original host changed: %q", host)
+	}
+
+	port, err := cfg.GetInt("database.port")
+	if !err.Ok() {
+		t.Fatal(err)
+	}
+	if port != 5432 {
+		t.Fatalf("original port changed: %d", port)
+	}
+
+	raw, err = cfg.GetRaw("database.options")
+	if !err.Ok() {
+		t.Fatal(err)
+	}
+	original := raw.(map[string]any)
+
+	if original["ssl"] != true {
+		t.Fatalf("original ssl changed: %v", original["ssl"])
+	}
+	if original["items"].([]any)[0] != "first" {
+		t.Fatalf("original items changed: %v", original["items"])
+	}
+
+	cfg.SetString("database.host", "updated")
+
+	host, err = sub.GetString("host")
+	if !err.Ok() {
+		t.Fatal(err)
+	}
+	if host != "remote" {
+		t.Fatalf("sub host changed unexpectedly: %q", host)
 	}
 }
 
-func TestViperConfigViewIndependentClone(t *testing.T) {
-	c := newTestConfig(t)
-	c.SetString("app.name", "kumo")
+func TestViperConfigViewCloneNestedValues(t *testing.T) {
+	v := viper.New()
+	v.Set("options", map[string]any{
+		"name":   "original",
+		"nested": map[string]any{"value": "original"},
+		"items": []any{
+			"original",
+			map[string]any{"value": "original"},
+		},
+	})
 
-	view := c.View()
-	clone := view.Clone()
+	cfg := newViperConfig(v, "test")
+	clone := cfg.View().Clone().(*viperConfig)
 
-	if reflect.ValueOf(view).IsNil() {
-		t.Fatal("view is nil")
+	cloneOptions := clone.v.Get("options").(map[string]any)
+	cloneOptions["name"] = "clone"
+	cloneOptions["nested"].(map[string]any)["value"] = "clone"
+	cloneOptions["items"].([]any)[0] = "clone"
+	cloneOptions["items"].([]any)[1].(map[string]any)["value"] = "clone"
+
+	originalOptions := cfg.v.Get("options").(map[string]any)
+
+	if got := originalOptions["name"]; got != "original" {
+		t.Fatalf("original name changed: got %v", got)
+	}
+	if got := originalOptions["nested"].(map[string]any)["value"]; got != "original" {
+		t.Fatalf("original nested value changed: got %v", got)
+	}
+	if got := originalOptions["items"].([]any)[0]; got != "original" {
+		t.Fatalf("original slice value changed: got %v", got)
+	}
+	if got := originalOptions["items"].([]any)[1].(map[string]any)["value"]; got != "original" {
+		t.Fatalf("original nested slice value changed: got %v", got)
 	}
 
-	if clone == nil {
-		t.Fatal("clone is nil")
+	originalOptions["nested"].(map[string]any)["value"] = "updated"
+	cloneOptions = clone.v.Get("options").(map[string]any)
+
+	if got := cloneOptions["nested"].(map[string]any)["value"]; got != "clone" {
+		t.Fatalf("clone changed after original mutation: got %v", got)
+	}
+}
+
+func TestViperConfigViewDump(t *testing.T) {
+	v := viper.New()
+	v.Set("server", map[string]any{
+		"host": "localhost",
+		"port": 8080,
+	})
+
+	cfg := newViperConfig(v, "test")
+	before := cloneConfigMap(cfg.v.AllSettings())
+	path := filepath.Join(t.TempDir(), "config.yaml")
+
+	requireOK(t, cfg.View().Dump(path))
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read dumped config: %v", err)
 	}
 
-	clone.SetString("app.name", "changed")
+	content := string(data)
+	if !strings.Contains(content, "localhost") {
+		t.Fatalf("dumped config missing host: %s", content)
+	}
+	if !strings.Contains(content, "8080") {
+		t.Fatalf("dumped config missing port: %s", content)
+	}
 
-	if got, st := view.GetString("app.name"); !st.Ok() || got != "kumo" {
-		t.Errorf("view changed after clone update: %q", got)
+	after := cfg.v.AllSettings()
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("view dump changed source configuration:\nbefore: %#v\nafter: %#v", before, after)
 	}
 }

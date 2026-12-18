@@ -107,8 +107,18 @@ type ConfigHelper struct {
 }
 
 func (c *ConfigHelper) Clone() Config {
-	//TODO implement me
-	panic("implement me")
+	if c == nil || c.Config == nil {
+		return nil
+	}
+
+	cloned := c.Config.Clone()
+	if cloned == nil {
+		return nil
+	}
+
+	return &ConfigHelper{
+		Config: cloned,
+	}
 }
 
 // SetRawIfNotExists assigns value to key only when key does not already exist.
