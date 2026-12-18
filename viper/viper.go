@@ -295,13 +295,23 @@ func SetOptions(opts ...Option) {
 // can use it in their testing as well.
 func Reset() {
 	v = New()
-	SupportedExts = []string{"json", "toml", "yaml", "yml", "properties", "props", "prop", "hcl", "tfvars", "dotenv", "env", "ini"}
+	SupportedExts = []string{
+		"json", "toml", "yaml", "yml",
+		"properties", "props", "prop",
+		"hcl", "tfvars", "dotenv", "env",
+		"ini", "ini_dot",
+	}
 
 	resetRemote()
 }
 
 // SupportedExts are universally supported extensions.
-var SupportedExts = []string{"json", "toml", "yaml", "yml", "properties", "props", "prop", "hcl", "tfvars", "dotenv", "env", "ini"}
+var SupportedExts = []string{
+	"json", "toml", "yaml", "yml",
+	"properties", "props", "prop",
+	"hcl", "tfvars", "dotenv", "env",
+	"ini", "ini_dot",
+}
 
 // OnConfigChange sets the event handler that is called when a config file changes.
 func OnConfigChange(run func(in fsnotify.Event)) { v.OnConfigChange(run) }

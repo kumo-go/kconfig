@@ -23,7 +23,6 @@ import (
 	"strings"
 
 	"github.com/kumo-go/kconfig/viper"
-
 	"github.com/kumo-go/status"
 )
 
@@ -79,38 +78,22 @@ func (c *viperConfig) GetRaw(key string) (any, status.Status) {
 
 // GetBool returns the boolean value associated with key.
 func (c *viperConfig) GetBool(key string) (bool, status.Status) {
-	if !c.v.IsSet(key) {
-		return false, status.NotFoundErrorf("configuration key %q not found", key)
-	}
-
-	return c.v.GetBool(key), status.OkStatus()
+	return c.v.GetBoolE(key)
 }
 
 // GetInt returns the integer value associated with key.
 func (c *viperConfig) GetInt(key string) (int, status.Status) {
-	if !c.v.IsSet(key) {
-		return 0, status.NotFoundErrorf("configuration key %q not found", key)
-	}
-
-	return c.v.GetInt(key), status.OkStatus()
+	return c.v.GetIntE(key)
 }
 
 // GetFloat returns the floating-point value associated with key.
 func (c *viperConfig) GetFloat(key string) (float64, status.Status) {
-	if !c.v.IsSet(key) {
-		return 0, status.NotFoundErrorf("configuration key %q not found", key)
-	}
-
-	return c.v.GetFloat64(key), status.OkStatus()
+	return c.v.GetFloat64E(key)
 }
 
 // GetString returns the string value associated with key.
 func (c *viperConfig) GetString(key string) (string, status.Status) {
-	if !c.v.IsSet(key) {
-		return "", status.NotFoundErrorf("configuration key %q not found", key)
-	}
-
-	return c.v.GetString(key), status.OkStatus()
+	return c.v.GetStringE(key)
 }
 
 // Exists reports whether key exists.
@@ -120,23 +103,13 @@ func (c *viperConfig) Exists(key string) bool {
 
 // Dump writes the effective configuration to path.
 func (c *viperConfig) Dump(path string) status.Status {
-	configType := detectConfigTypeFromPath(path)
-	if configType == "" {
-		configType = "yaml"
-	}
-
 	v := viper.New()
-	v.SetConfigType(configType)
 
 	if err := v.MergeConfigMap(c.v.AllSettings()); err != nil {
 		return status.InternalErrorf("merge configuration: %v", err)
 	}
 
-	if err := v.WriteConfigAs(path); err != nil {
-		return status.InternalErrorf("write configuration file %q: %v", path, err)
-	}
-
-	return status.OkStatus()
+	return dumpViperConfig(v, path)
 }
 
 // ToString returns the effective configuration as indented JSON.
@@ -185,7 +158,13 @@ func (c *viperConfig) View() ConfigView {
 
 // LoadFile loads configuration from a file.
 func (c *viperConfig) LoadFile(path string) status.Status {
+	configType := detectConfigTypeFromPath(path)
+	if configType == "" {
+		configType = "yaml"
+	}
+
 	c.v.SetConfigFile(path)
+	c.v.SetConfigType(configType)
 
 	if err := c.v.ReadInConfig(); err != nil {
 		return status.InternalErrorf("load configuration file %q: %v", path, err)
@@ -273,6 +252,28 @@ func detectConfigTypeFromPath(path string) string {
 	}
 }
 
+// dumpViperConfig encodes configuration using the selected format and writes it
+// to path. Unknown extensions default to YAML.
+func dumpViperConfig(v *viper.Viper, path string) status.Status {
+	configType := detectConfigTypeFromPath(path)
+	if configType == "" {
+		configType = "yaml"
+	}
+
+	v.SetConfigType(configType)
+
+	var buf bytes.Buffer
+	if err := v.WriteConfigTo(&buf); err != nil {
+		return status.InternalErrorf("marshal configuration: %v", err)
+	}
+
+	if err := os.WriteFile(path, buf.Bytes(), 0644); err != nil {
+		return status.InternalErrorf("write configuration file %q: %v", path, err)
+	}
+
+	return status.OkStatus()
+}
+
 // viperConfigView is a read-only view over a Viper instance.
 type viperConfigView struct {
 	v    *viper.Viper
@@ -306,38 +307,22 @@ func (c *viperConfigView) GetRaw(key string) (any, status.Status) {
 
 // GetBool returns the boolean value associated with key.
 func (c *viperConfigView) GetBool(key string) (bool, status.Status) {
-	if !c.v.IsSet(key) {
-		return false, status.NotFoundErrorf("configuration key %q not found", key)
-	}
-
-	return c.v.GetBool(key), status.OkStatus()
+	return c.v.GetBoolE(key)
 }
 
 // GetInt returns the integer value associated with key.
 func (c *viperConfigView) GetInt(key string) (int, status.Status) {
-	if !c.v.IsSet(key) {
-		return 0, status.NotFoundErrorf("configuration key %q not found", key)
-	}
-
-	return c.v.GetInt(key), status.OkStatus()
+	return c.v.GetIntE(key)
 }
 
 // GetFloat returns the floating-point value associated with key.
 func (c *viperConfigView) GetFloat(key string) (float64, status.Status) {
-	if !c.v.IsSet(key) {
-		return 0, status.NotFoundErrorf("configuration key %q not found", key)
-	}
-
-	return c.v.GetFloat64(key), status.OkStatus()
+	return c.v.GetFloat64E(key)
 }
 
 // GetString returns the string value associated with key.
 func (c *viperConfigView) GetString(key string) (string, status.Status) {
-	if !c.v.IsSet(key) {
-		return "", status.NotFoundErrorf("configuration key %q not found", key)
-	}
-
-	return c.v.GetString(key), status.OkStatus()
+	return c.v.GetStringE(key)
 }
 
 // Exists reports whether key exists.
@@ -347,23 +332,7 @@ func (c *viperConfigView) Exists(key string) bool {
 
 // Dump writes the effective configuration to path.
 func (c *viperConfigView) Dump(path string) status.Status {
-	configType := detectConfigTypeFromPath(path)
-	if configType == "" {
-		configType = "yaml"
-	}
-
-	v := viper.New()
-	v.SetConfigType(configType)
-
-	if err := v.MergeConfigMap(c.v.AllSettings()); err != nil {
-		return status.InternalErrorf("merge configuration: %v", err)
-	}
-
-	if err := v.WriteConfigAs(path); err != nil {
-		return status.InternalErrorf("write configuration file %q: %v", path, err)
-	}
-
-	return status.OkStatus()
+	return dumpViperConfig(c.v, path)
 }
 
 // ToString returns the effective configuration as indented JSON.
@@ -418,7 +387,3 @@ var (
 	_ Config     = (*viperConfig)(nil)
 	_ ConfigView = (*viperConfigView)(nil)
 )
-
-// Keep the compiler from reporting an unused import if filesystem checks
-// are added to LoadFile in the future.
-var _ = os.ErrNotExist
