@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/spf13/viper"
+	"github.com/kumo-go/kconfig/viper"
 
 	"github.com/kumo-go/status"
 )

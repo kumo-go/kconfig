@@ -1,12 +1,12 @@
-module github.com/spf13/viper/remote
+module github.com/kumo-go/kconfig/viper/remote
 
 go 1.23.0
 
-replace github.com/spf13/viper => ../
+replace github.com/kumo-go/kconfig/viper => ../
 
 require (
 	github.com/sagikazarmark/crypt v0.28.0
-	github.com/spf13/viper v1.20.0
+	github.com/kumo-go/kconfig/viper v1.20.0
 )
 
 require (
