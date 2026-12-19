@@ -97,10 +97,10 @@ func requireManagerString(t *testing.T, c Config, key, want string) {
 }
 
 // -----------------------------------------------------------------------------
-// LoadConfigFile
+// LoadLocalFile
 // -----------------------------------------------------------------------------
 
-func TestConfigManagerLoadConfigFileValidation(t *testing.T) {
+func TestConfigManagerLoadLocalFileValidation(t *testing.T) {
 	tests := []struct {
 		name    string
 		manager *ConfigManager
@@ -131,7 +131,7 @@ func TestConfigManagerLoadConfigFileValidation(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, st := tt.manager.LoadConfigFile(tt.path)
+			got, st := tt.manager.LoadLocalFile(tt.path)
 
 			requireManagerStatusError(t, st)
 			if got != nil {
@@ -141,12 +141,12 @@ func TestConfigManagerLoadConfigFileValidation(t *testing.T) {
 	}
 }
 
-func TestConfigManagerLoadConfigFileLoadFailure(t *testing.T) {
+func TestConfigManagerLoadLocalFileLoadFailure(t *testing.T) {
 	m := ConfigManager{
 		Creator: NewEngineConfig,
 	}
 
-	got, st := m.LoadConfigFile(
+	got, st := m.LoadLocalFile(
 		filepath.Join(t.TempDir(), "missing.yaml"),
 	)
 
@@ -159,14 +159,14 @@ func TestConfigManagerLoadConfigFileLoadFailure(t *testing.T) {
 	}
 }
 
-func TestConfigManagerLoadConfigFileInitialLoad(t *testing.T) {
+func TestConfigManagerLoadLocalFileInitialLoad(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	m := ConfigManager{
 		Creator: NewEngineConfig,
 	}
 
-	got, st := m.LoadConfigFile(path)
+	got, st := m.LoadLocalFile(path)
 	requireManagerStatusOK(t, st)
 
 	if got == nil {
@@ -190,7 +190,7 @@ func TestConfigManagerLoadConfigFileInitialLoad(t *testing.T) {
 	}
 }
 
-func TestConfigManagerLoadConfigFileUsesOnLoad(t *testing.T) {
+func TestConfigManagerLoadLocalFileUsesOnLoad(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	trigger := &managerTestTrigger{
@@ -211,7 +211,7 @@ func TestConfigManagerLoadConfigFileUsesOnLoad(t *testing.T) {
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
 
-	got, st := m.LoadConfigFile(path)
+	got, st := m.LoadLocalFile(path)
 	requireManagerStatusOK(t, st)
 
 	if trigger.loadCalls != 1 {
@@ -225,7 +225,7 @@ func TestConfigManagerLoadConfigFileUsesOnLoad(t *testing.T) {
 	requireManagerString(t, got, "processed", "initial")
 }
 
-func TestConfigManagerLoadConfigFileUsesOnChange(t *testing.T) {
+func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: first\n")
 
 	trigger := &managerTestTrigger{
@@ -261,7 +261,7 @@ func TestConfigManagerLoadConfigFileUsesOnChange(t *testing.T) {
 	}
 
 	// Initial load.
-	got, st := m.LoadConfigFile(path)
+	got, st := m.LoadLocalFile(path)
 	requireManagerStatusOK(t, st)
 	requireManagerString(t, got, "processed", "first")
 
@@ -288,7 +288,7 @@ func TestConfigManagerLoadConfigFileUsesOnChange(t *testing.T) {
 	// A manager must not be initialized with another configuration source.
 	secondPath := writeManagerTestConfig(t, "name: third\n")
 
-	got, st = m.LoadConfigFile(secondPath)
+	got, st = m.LoadLocalFile(secondPath)
 	requireManagerStatusError(t, st)
 
 	if got != nil {
@@ -300,7 +300,7 @@ func TestConfigManagerLoadConfigFileUsesOnChange(t *testing.T) {
 	}
 }
 
-func TestConfigManagerLoadConfigFileTriggerFailure(t *testing.T) {
+func TestConfigManagerLoadLocalFileTriggerFailure(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	expectedFailure := status.InternalErrorf("trigger failed")
@@ -316,7 +316,7 @@ func TestConfigManagerLoadConfigFileTriggerFailure(t *testing.T) {
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
 
-	got, st := m.LoadConfigFile(path)
+	got, st := m.LoadLocalFile(path)
 
 	requireManagerStatusError(t, st)
 	if got != nil {
@@ -328,7 +328,7 @@ func TestConfigManagerLoadConfigFileTriggerFailure(t *testing.T) {
 	}
 }
 
-func TestConfigManagerLoadConfigFileNilTrigger(t *testing.T) {
+func TestConfigManagerLoadLocalFileNilTrigger(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	trigger := &managerTestTrigger{
@@ -349,7 +349,7 @@ func TestConfigManagerLoadConfigFileNilTrigger(t *testing.T) {
 		},
 	}
 
-	got, st := m.LoadConfigFile(path)
+	got, st := m.LoadLocalFile(path)
 	requireManagerStatusOK(t, st)
 
 	if trigger.loadCalls != 1 {
@@ -359,7 +359,7 @@ func TestConfigManagerLoadConfigFileNilTrigger(t *testing.T) {
 	requireManagerString(t, got, "name", "initial")
 }
 
-func TestConfigManagerLoadConfigFileCreatorReturnsNilOutput(t *testing.T) {
+func TestConfigManagerLoadLocalFileCreatorReturnsNilOutput(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	calls := 0
@@ -378,7 +378,7 @@ func TestConfigManagerLoadConfigFileCreatorReturnsNilOutput(t *testing.T) {
 		},
 	}
 
-	got, st := m.LoadConfigFile(path)
+	got, st := m.LoadLocalFile(path)
 
 	requireManagerStatusError(t, st)
 	if got != nil {

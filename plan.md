@@ -128,7 +128,7 @@ Etcd 和 Redis 的具体客户端依赖、连接参数及 Watch 方式需要结�
 
 当前 `manager.go` 的问题比较明确：
 
-- `LoadConfigFile()` 直接调用 `Config.LoadFile()`。
+- `LoadLocalFile()` 直接调用 `Config.LoadFile()`。
 - Manager 没有实现 `observe.Receiver`。
 - 没有 Observer 字段及生命周期管理。
 - `ObservedConfig` 在 `OnLoad` / `OnChange` 成功之前就被替换。

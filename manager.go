@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
-//
 
 package kconfig
 
@@ -196,9 +195,63 @@ func (m *ConfigManager) ReceiveItem(item observe.Item) status.Status {
 	return status.OkStatus()
 }
 
-// LoadConfigFile loads a local configuration file through an Observer
+// LoadLocalFile loads configuration from a local file.
+func (m *ConfigManager) LoadLocalFile(path string) (Config, status.Status) {
+	return m.loadConfigFile(
+		path,
+		observe.NewLocalFileObserver(),
+		observe.Option{},
+	)
+}
+
+// LoadPeriod loads configuration using a periodic observer.
+func (m *ConfigManager) LoadPeriod(path string) (Config, status.Status) {
+	return m.loadConfigFile(
+		path,
+		observe.NewPeriodLocalObserver(),
+		observe.Option{},
+	)
+}
+
+// LoadHTTP loads configuration using an HTTP observer.
+func (m *ConfigManager) LoadHTTP(path string) (Config, status.Status) {
+	return m.loadConfigFile(
+		path,
+		observe.NewHTTPObserver(),
+		observe.Option{},
+	)
+}
+
+// LoadRedis loads configuration using a Redis observer.
+func (m *ConfigManager) LoadRedis(path string) (Config, status.Status) {
+	return m.loadConfigFile(
+		path,
+		observe.NewRedisObserver(),
+		observe.Option{},
+	)
+}
+
+// LoadEtcd loads configuration using an Etcd observer.
+func (m *ConfigManager) LoadEtcd(
+	path string,
+	endpoints []identity.Uri,
+) (Config, status.Status) {
+	return m.loadConfigFile(
+		path,
+		observe.NewEtcdObserver(),
+		observe.Option{
+			EndPoints: endpoints,
+		},
+	)
+}
+
+// loadConfigFile loads a configuration file through the supplied Observer
 // and applies its initial configuration.
-func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
+func (m *ConfigManager) loadConfigFile(
+	path string,
+	observer observe.Observer,
+	option observe.Option,
+) (Config, status.Status) {
 	m.loadMu.Lock()
 	defer m.loadMu.Unlock()
 
@@ -208,13 +261,18 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 		)
 	}
 
+	if observer == nil {
+		return nil, status.InvalidArgumentErrorf(
+			"observer is nil",
+		)
+	}
+
 	if m.Creator == nil {
 		return nil, status.FailedPreconditionErrorf(
 			"config creator is not initialized",
 		)
 	}
 
-	// An Observer can only be assigned once.
 	m.observeMu.Lock()
 	defer m.observeMu.Unlock()
 
@@ -233,12 +291,10 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 		)
 	}
 
-	// Create and bootstrap the local file observer.
-	observer := observe.NewLocalFileObserver()
+	option.Identity = *id
 
-	content, st := observer.Bootstrap(observe.Option{
-		Identity: *id,
-	})
+	// Bootstrap the supplied Observer.
+	content, st := observer.Bootstrap(option)
 	if !st.Ok() {
 		return nil, st
 	}
@@ -259,9 +315,7 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	var (
-		result Config
-	)
+	var result Config
 
 	if m.OnlineConfig == nil {
 		result, st = m.OnLoad(loadConf)
@@ -279,8 +333,7 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 		)
 	}
 
-	// Commit the initial configuration to the observer only after
-	// parsing and trigger processing have succeeded.
+	// Commit the initial configuration to the Observer.
 	st = observer.ApplyStandard(observe.Item{
 		Standard:  observer.Standard(),
 		NewConfig: content,
@@ -289,7 +342,7 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 		return nil, st
 	}
 
-	// Publish the successfully initialized configuration and observer.
+	// Publish the successfully initialized configuration and Observer.
 	m.ObservedConfig = loadConf
 	m.OnlineConfig = result
 	m.observer = observer
@@ -415,9 +468,9 @@ func cloneConfig(c Config) (Config, status.Status) {
 	return result, status.OkStatus()
 }
 
-// LoadConfigFile loads a configuration using the default manager.
-func LoadConfigFile(path string) (Config, status.Status) {
-	return GConfig.LoadConfigFile(path)
+// LoadLocalFile loads a configuration using the default manager.
+func LoadLocalFile(path string) (Config, status.Status) {
+	return GConfig.LoadLocalFile(path)
 }
 
 // SaveConfigFile saves a configuration using the default manager.
