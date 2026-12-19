@@ -2,11 +2,12 @@ package engine
 
 import (
 	"bytes"
+	"testing"
+
 	"github.com/kumo-go/kconfig/internal/testutil"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func TestWriteConfig(t *testing.T) {
@@ -128,10 +129,10 @@ func TestWriteConfigTOML(t *testing.T) {
 			err = v2.ReadInConfig()
 			require.NoError(t, err)
 
-			assert.Equal(t, v.GetString("title"), v2.GetString("title"))
-			assert.Equal(t, v.GetString("owner.bio"), v2.GetString("owner.bio"))
-			assert.Equal(t, v.GetString("owner.dob"), v2.GetString("owner.dob"))
-			assert.Equal(t, v.GetString("owner.organization"), v2.GetString("owner.organization"))
+			assert.Equal(t, mustGetString(t, v, "title"), mustGetString(t, v2, "title"))
+			assert.Equal(t, mustGetString(t, v, "owner.bio"), mustGetString(t, v2, "owner.bio"))
+			assert.Equal(t, mustGetString(t, v, "owner.dob"), mustGetString(t, v2, "owner.dob"))
+			assert.Equal(t, mustGetString(t, v, "owner.organization"), mustGetString(t, v2, "owner.organization"))
 		})
 	}
 }
@@ -176,9 +177,15 @@ func TestWriteConfigDotEnv(t *testing.T) {
 			err = v2.ReadInConfig()
 			require.NoError(t, err)
 
-			assert.Equal(t, v.GetString("title_dotenv"), v2.GetString("title_dotenv"))
-			assert.Equal(t, v.GetString("type_dotenv"), v2.GetString("type_dotenv"))
-			assert.Equal(t, v.GetString("kind_dotenv"), v2.GetString("kind_dotenv"))
+			assert.Equal(t, mustGetString(t, v, "title_dotenv"), mustGetString(t, v2, "title_dotenv"))
+			assert.Equal(t, mustGetString(t, v, "type_dotenv"), mustGetString(t, v2, "type_dotenv"))
+			assert.Equal(t, v.IsSet("kind_dotenv"), v2.IsSet("kind_dotenv"))
+			if v.IsSet("kind_dotenv") {
+				assert.Equal(t,
+					mustGetString(t, v, "kind_dotenv"),
+					mustGetString(t, v2, "kind_dotenv"),
+				)
+			}
 		})
 	}
 }

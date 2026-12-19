@@ -33,8 +33,8 @@ func (v *Engine) getValueForConversion(key string) (any, status.Status) {
 	return value, status.OkStatus()
 }
 
-// GetStringE returns the value associated with key as a string.
-func (v *Engine) GetStringE(key string) (string, status.Status) {
+// GetString returns the value associated with key as a string.
+func (v *Engine) GetString(key string) (string, status.Status) {
 	value, st := v.getValueForConversion(key)
 	if !st.Ok() {
 		return "", st
@@ -50,8 +50,8 @@ func (v *Engine) GetStringE(key string) (string, status.Status) {
 	return result, status.OkStatus()
 }
 
-// GetBoolE returns the value associated with key as a bool.
-func (v *Engine) GetBoolE(key string) (bool, status.Status) {
+// GetBool returns the value associated with key as a bool.
+func (v *Engine) GetBool(key string) (bool, status.Status) {
 	value, st := v.getValueForConversion(key)
 	if !st.Ok() {
 		return false, st
@@ -67,8 +67,8 @@ func (v *Engine) GetBoolE(key string) (bool, status.Status) {
 	return result, status.OkStatus()
 }
 
-// GetIntE returns the value associated with key as an int.
-func (v *Engine) GetIntE(key string) (int, status.Status) {
+// GetInt returns the value associated with key as an int.
+func (v *Engine) GetInt(key string) (int, status.Status) {
 	value, st := v.getValueForConversion(key)
 	if !st.Ok() {
 		return 0, st
@@ -84,8 +84,8 @@ func (v *Engine) GetIntE(key string) (int, status.Status) {
 	return result, status.OkStatus()
 }
 
-// GetFloat64E returns the value associated with key as a float64.
-func (v *Engine) GetFloat64E(key string) (float64, status.Status) {
+// GetFloat64 returns the value associated with key as a float64.
+func (v *Engine) GetFloat64(key string) (float64, status.Status) {
 	value, st := v.getValueForConversion(key)
 	if !st.Ok() {
 		return 0, st

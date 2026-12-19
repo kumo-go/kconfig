@@ -22,28 +22,28 @@ func TestGetEValues(t *testing.T) {
 		{
 			name: "string",
 			run: func() (any, status.Status) {
-				return v.GetStringE("string_value")
+				return v.GetString("string_value")
 			},
 			want: "hello",
 		},
 		{
 			name: "bool",
 			run: func() (any, status.Status) {
-				return v.GetBoolE("bool_value")
+				return v.GetBool("bool_value")
 			},
 			want: true,
 		},
 		{
 			name: "int",
 			run: func() (any, status.Status) {
-				return v.GetIntE("int_value")
+				return v.GetInt("int_value")
 			},
 			want: 42,
 		},
 		{
 			name: "float64",
 			run: func() (any, status.Status) {
-				return v.GetFloat64E("float_value")
+				return v.GetFloat64("float_value")
 			},
 			want: 3.14,
 		},
@@ -70,19 +70,19 @@ func TestGetEConversions(t *testing.T) {
 	v.Set("float_value", "3.14")
 	v.Set("string_value", 123)
 
-	if got, st := v.GetBoolE("bool_value"); !st.Ok() || got != true {
+	if got, st := v.GetBool("bool_value"); !st.Ok() || got != true {
 		t.Fatalf("GetBoolE: got %v, status %v", got, st)
 	}
 
-	if got, st := v.GetIntE("int_value"); !st.Ok() || got != 42 {
+	if got, st := v.GetInt("int_value"); !st.Ok() || got != 42 {
 		t.Fatalf("GetIntE: got %v, status %v", got, st)
 	}
 
-	if got, st := v.GetFloat64E("float_value"); !st.Ok() || got != 3.14 {
+	if got, st := v.GetFloat64("float_value"); !st.Ok() || got != 3.14 {
 		t.Fatalf("GetFloat64E: got %v, status %v", got, st)
 	}
 
-	if got, st := v.GetStringE("string_value"); !st.Ok() || got != "123" {
+	if got, st := v.GetString("string_value"); !st.Ok() || got != "123" {
 		t.Fatalf("GetStringE: got %q, status %v", got, st)
 	}
 }
@@ -101,21 +101,21 @@ func TestGetEConversionErrors(t *testing.T) {
 		{
 			name: "bool",
 			run: func() status.Status {
-				_, st := v.GetBoolE("invalid_bool")
+				_, st := v.GetBool("invalid_bool")
 				return st
 			},
 		},
 		{
 			name: "int",
 			run: func() status.Status {
-				_, st := v.GetIntE("invalid_int")
+				_, st := v.GetInt("invalid_int")
 				return st
 			},
 		},
 		{
 			name: "float64",
 			run: func() status.Status {
-				_, st := v.GetFloat64E("invalid_float")
+				_, st := v.GetFloat64("invalid_float")
 				return st
 			},
 		},
@@ -144,28 +144,28 @@ func TestGetEMissingKeys(t *testing.T) {
 		{
 			name: "string",
 			run: func() status.Status {
-				_, st := v.GetStringE("missing")
+				_, st := v.GetString("missing")
 				return st
 			},
 		},
 		{
 			name: "bool",
 			run: func() status.Status {
-				_, st := v.GetBoolE("missing")
+				_, st := v.GetBool("missing")
 				return st
 			},
 		},
 		{
 			name: "int",
 			run: func() status.Status {
-				_, st := v.GetIntE("missing")
+				_, st := v.GetInt("missing")
 				return st
 			},
 		},
 		{
 			name: "float64",
 			run: func() status.Status {
-				_, st := v.GetFloat64E("missing")
+				_, st := v.GetFloat64("missing")
 				return st
 			},
 		},

@@ -1,0 +1,17 @@
+# github.com/kumo-go/kconfig/engine
+engine/getter.go:114:44: too many return values
+	have (string, status.Status)
+	want (string)
+engine/getter.go:116:18: method Engine.GetString already declared at engine/get_status.go:37:18
+engine/getter.go:121:40: too many return values
+	have (bool, status.Status)
+	want (bool)
+engine/getter.go:123:18: method Engine.GetBool already declared at engine/get_status.go:54:18
+engine/getter.go:128:38: too many return values
+	have (int, status.Status)
+	want (int)
+engine/getter.go:130:18: method Engine.GetInt already declared at engine/get_status.go:71:18
+engine/getter.go:184:46: too many return values
+	have (float64, status.Status)
+	want (float64)
+engine/getter.go:186:18: method Engine.GetFloat64 already declared at engine/get_status.go:88:18

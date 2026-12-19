@@ -1,11 +1,12 @@
 package engine
 
 import (
+	"testing"
+	"time"
+
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"testing"
-	"time"
 )
 
 func TestBindPFlags(t *testing.T) {
@@ -363,7 +364,8 @@ func TestFlagShadow(t *testing.T) {
 
 	v.BindPFlags(flags)
 
-	assert.Equal(t, "shadowed", v.GetString("foo.bar1"))
+	assert.Equal(t, "shadowed", mustGetString(t, v, "foo.bar1"))
 
-	assert.Equal(t, "", v.GetString("foo.bar1.bar2"))
+	_, st := v.GetString("foo.bar1.bar2")
+	assert.False(t, st.Ok())
 }

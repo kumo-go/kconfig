@@ -108,15 +108,15 @@ clothing:
 `
 	initConfig("yaml", config, v)
 
-	assert.Equal(t, "steve", v.GetString("name"))
+	assert.Equal(t, "steve", mustGetString(t, v, "name"))
 
 	polyester := "polyester"
 	v.SetDefault("clothing.shirt", polyester)
 	v.SetDefault("clothing.jacket.price", 100)
 
-	assert.Equal(t, "leather", v.GetString("clothing.jacket"))
+	assert.Equal(t, "leather", mustGetString(t, v, "clothing.jacket"))
 	assert.Nil(t, v.Get("clothing.jacket.price"))
-	assert.Equal(t, polyester, v.GetString("clothing.shirt"))
+	assert.Equal(t, polyester, mustGetString(t, v, "clothing.shirt"))
 
 	clothingSettings := v.AllSettings()["clothing"].(map[string]any)
 	assert.Equal(t, "leather", clothingSettings["jacket"])

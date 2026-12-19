@@ -30,7 +30,11 @@ func ExampleFinder() {
 	v.SetFs(fs)
 	v.ReadInConfig()
 
-	fmt.Println(v.GetString("foo"))
+	value, st := v.GetString("foo")
+	if !st.Ok() {
+		panic(st)
+	}
+	fmt.Println(value)
 
 	// Output:
 	// bar
@@ -65,7 +69,11 @@ func ExampleFinders() {
 	v.SetFs(fs)
 	v.ReadInConfig()
 
-	fmt.Println(v.GetString("foo"))
+	value, st := v.GetString("foo")
+	if !st.Ok() {
+		panic(st)
+	}
+	fmt.Println(value)
 
 	// Output:
 	// bar

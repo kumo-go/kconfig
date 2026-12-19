@@ -10,7 +10,7 @@ func BenchmarkGetBool(b *testing.B) {
 	v.Set(key, true)
 
 	for i := 0; i < b.N; i++ {
-		if !v.GetBool(key) {
+		if !mustGetBool(b, v, key) {
 			b.Fatal("GetBool returned false")
 		}
 	}

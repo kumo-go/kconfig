@@ -2,12 +2,13 @@ package engine
 
 import (
 	"bytes"
-	"github.com/spf13/pflag"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/spf13/pflag"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAllKeys(t *testing.T) {
@@ -195,8 +196,8 @@ func TestKeyDelimiter(t *testing.T) {
 
 	v.SetDefault("charts::values", values)
 
-	assert.Equal(t, "leather", v.GetString("clothing::jacket"))
-	assert.Equal(t, "01/02/03", v.GetString("emails::steve@hacker.com::created"))
+	assert.Equal(t, "leather", mustGetString(t, v, "clothing::jacket"))
+	assert.Equal(t, "01/02/03", mustGetString(t, v, "emails::steve@hacker.com::created"))
 
 	type config struct {
 		Charts struct {
@@ -227,15 +228,16 @@ func TestSliceIndexAccess(t *testing.T) {
 	err := v.unmarshalReader(r, v.config)
 	require.NoError(t, err)
 
-	assert.Equal(t, "The Expanse", v.GetString("tv.0.title"))
-	assert.Equal(t, "February 1, 2017", v.GetString("tv.0.seasons.1.first_released"))
-	assert.Equal(t, "Static", v.GetString("tv.0.seasons.1.episodes.2.title"))
-	assert.Equal(t, "December 15, 2015", v.GetString("tv.0.seasons.0.episodes.1.air_date"))
+	assert.Equal(t, "The Expanse", mustGetString(t, v, "tv.0.title"))
+	assert.Equal(t, "February 1, 2017", mustGetString(t, v, "tv.0.seasons.1.first_released"))
+	assert.Equal(t, "Static", mustGetString(t, v, "tv.0.seasons.1.episodes.2.title"))
+	assert.Equal(t, "December 15, 2015", mustGetString(t, v, "tv.0.seasons.0.episodes.1.air_date"))
 
-	assert.Equal(t, "The Expanse", v.GetString("tv.0.title_i18n.USA"))
-	assert.Equal(t, "エクスパンス -巨獣めざめる-", v.GetString("tv.0.title_i18n.Japan"))
+	assert.Equal(t, "The Expanse", mustGetString(t, v, "tv.0.title_i18n.USA"))
+	assert.Equal(t, "エクスパンス -巨獣めざめる-", mustGetString(t, v, "tv.0.title_i18n.Japan"))
 
-	assert.Equal(t, "", v.GetString("tv.0.seasons.2.first_released"))
+	_, st := v.GetString("tv.0.seasons.2.first_released")
+	assert.False(t, st.Ok())
 
-	assert.Equal(t, "Static", v.GetString("tv.0.episodes.1.2"))
+	assert.Equal(t, "Static", mustGetString(t, v, "tv.0.episodes.1.2"))
 }

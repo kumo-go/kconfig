@@ -6,6 +6,7 @@
 package engine
 
 import (
+	"github.com/kumo-go/status"
 	"github.com/spf13/cast"
 	"reflect"
 	"strings"
@@ -111,25 +112,13 @@ func (v *Engine) Sub(key string) *Engine {
 }
 
 // GetString returns the value associated with the key as a string.
-func GetString(key string) string { return v.GetString(key) }
-
-func (v *Engine) GetString(key string) string {
-	return cast.ToString(v.Get(key))
-}
+func GetString(key string) (string, status.Status) { return v.GetString(key) }
 
 // GetBool returns the value associated with the key as a boolean.
-func GetBool(key string) bool { return v.GetBool(key) }
-
-func (v *Engine) GetBool(key string) bool {
-	return cast.ToBool(v.Get(key))
-}
+func GetBool(key string) (bool, status.Status) { return v.GetBool(key) }
 
 // GetInt returns the value associated with the key as an integer.
-func GetInt(key string) int { return v.GetInt(key) }
-
-func (v *Engine) GetInt(key string) int {
-	return cast.ToInt(v.Get(key))
-}
+func GetInt(key string) (int, status.Status) { return v.GetInt(key) }
 
 // GetInt32 returns the value associated with the key as an integer.
 func GetInt32(key string) int32 { return v.GetInt32(key) }
@@ -181,11 +170,7 @@ func (v *Engine) GetUint64(key string) uint64 {
 }
 
 // GetFloat64 returns the value associated with the key as a float64.
-func GetFloat64(key string) float64 { return v.GetFloat64(key) }
-
-func (v *Engine) GetFloat64(key string) float64 {
-	return cast.ToFloat64(v.Get(key))
-}
+func GetFloat64(key string) (float64, status.Status) { return v.GetFloat64(key) }
 
 // GetTime returns the value associated with the key as time.
 func GetTime(key string) time.Time { return v.GetTime(key) }

@@ -2,15 +2,16 @@ package engine
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
 	"github.com/kumo-go/kconfig/internal/testutil"
 	"github.com/sagikazarmark/locafero"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"os"
-	"path/filepath"
-	"reflect"
-	"testing"
 )
 
 func TestGetConfigFile(t *testing.T) {
@@ -335,7 +336,7 @@ func TestReadConfigWithSetConfigFile(t *testing.T) {
 	v.SetConfigFile("config.yaml")
 	err := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleSrc))
 	require.NoError(t, err)
-	assert.Equal(t, 45000, v.GetInt("hello.pop"))
+	assert.Equal(t, 45000, mustGetInt(t, v, "hello.pop"))
 }
 
 func TestDirsSearch(t *testing.T) {
@@ -356,7 +357,7 @@ func TestDirsSearch(t *testing.T) {
 	err = v.ReadInConfig()
 	require.NoError(t, err)
 
-	assert.Equal(t, `value is `+filepath.Base(v.configPaths[0]), v.GetString(`key`))
+	assert.Equal(t, `value is `+filepath.Base(v.configPaths[0]), mustGetString(t, v, `key`))
 }
 
 func TestWrongDirsSearchNotFound(t *testing.T) {
@@ -372,7 +373,7 @@ func TestWrongDirsSearchNotFound(t *testing.T) {
 	err := v.ReadInConfig()
 	assert.IsType(t, ConfigFileNotFoundError{"", ""}, err)
 
-	assert.Equal(t, `default`, v.GetString(`key`))
+	assert.Equal(t, `default`, mustGetString(t, v, `key`))
 }
 
 func TestWrongDirsSearchNotFoundForMerge(t *testing.T) {
@@ -388,7 +389,7 @@ func TestWrongDirsSearchNotFoundForMerge(t *testing.T) {
 	err := v.MergeInConfig()
 	assert.Equal(t, reflect.TypeOf(ConfigFileNotFoundError{"", ""}), reflect.TypeOf(err))
 
-	assert.Equal(t, `default`, v.GetString(`key`))
+	assert.Equal(t, `default`, mustGetString(t, v, `key`))
 }
 
 func TestSetConfigNameClearsFileCache(t *testing.T) {

@@ -80,22 +80,22 @@ func (c *viperConfig) GetRaw(key string) (any, status.Status) {
 
 // GetBool returns the boolean value associated with key.
 func (c *viperConfig) GetBool(key string) (bool, status.Status) {
-	return c.v.GetBoolE(key)
+	return c.v.GetBool(key)
 }
 
 // GetInt returns the integer value associated with key.
 func (c *viperConfig) GetInt(key string) (int, status.Status) {
-	return c.v.GetIntE(key)
+	return c.v.GetInt(key)
 }
 
 // GetFloat returns the floating-point value associated with key.
 func (c *viperConfig) GetFloat(key string) (float64, status.Status) {
-	return c.v.GetFloat64E(key)
+	return c.v.GetFloat64(key)
 }
 
 // GetString returns the string value associated with key.
 func (c *viperConfig) GetString(key string) (string, status.Status) {
-	return c.v.GetStringE(key)
+	return c.v.GetString(key)
 }
 
 // Exists reports whether key exists.
@@ -327,22 +327,22 @@ func (c *viperConfigView) GetRaw(key string) (any, status.Status) {
 
 // GetBool returns the boolean value associated with key.
 func (c *viperConfigView) GetBool(key string) (bool, status.Status) {
-	return c.v.GetBoolE(key)
+	return c.v.GetBool(key)
 }
 
 // GetInt returns the integer value associated with key.
 func (c *viperConfigView) GetInt(key string) (int, status.Status) {
-	return c.v.GetIntE(key)
+	return c.v.GetInt(key)
 }
 
 // GetFloat returns the floating-point value associated with key.
 func (c *viperConfigView) GetFloat(key string) (float64, status.Status) {
-	return c.v.GetFloat64E(key)
+	return c.v.GetFloat64(key)
 }
 
 // GetString returns the string value associated with key.
 func (c *viperConfigView) GetString(key string) (string, status.Status) {
-	return c.v.GetStringE(key)
+	return c.v.GetString(key)
 }
 
 // Exists reports whether key exists.

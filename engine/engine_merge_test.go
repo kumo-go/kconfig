@@ -2,9 +2,10 @@ package engine
 
 import (
 	"bytes"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func TestRemotePrecedence(t *testing.T) {
@@ -32,7 +33,7 @@ func TestMergeConfig(t *testing.T) {
 	err := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
 	require.NoError(t, err)
 
-	assert.Equal(t, 37890, v.GetInt("hello.pop"))
+	assert.Equal(t, 37890, mustGetInt(t, v, "hello.pop"))
 	assert.Equal(t, int32(37890), v.GetInt32("hello.pop"))
 	assert.Equal(t, int64(765432101234567), v.GetInt64("hello.largenum"))
 	assert.Equal(t, uint8(2), v.GetUint8("hello.pop"))
@@ -41,18 +42,19 @@ func TestMergeConfig(t *testing.T) {
 	assert.Equal(t, uint32(37890), v.GetUint32("hello.pop"))
 	assert.Equal(t, uint64(9223372036854775808), v.GetUint64("hello.num2pow63"))
 	assert.Len(t, v.GetStringSlice("hello.world"), 4)
-	assert.Empty(t, v.GetString("fu"))
+	_, st := v.GetString("fu")
+	assert.False(t, st.Ok())
 
 	err = v.MergeConfig(bytes.NewBuffer(yamlMergeExampleSrc))
 	require.NoError(t, err)
 
-	assert.Equal(t, 45000, v.GetInt("hello.pop"))
+	assert.Equal(t, 45000, mustGetInt(t, v, "hello.pop"))
 	assert.Equal(t, int32(45000), v.GetInt32("hello.pop"))
 	assert.Equal(t, int64(7654321001234567), v.GetInt64("hello.largenum"))
 	assert.Len(t, v.GetStringSlice("hello.world"), 4)
 	assert.Len(t, v.GetStringSlice("hello.universe"), 2)
 	assert.Len(t, v.GetIntSlice("hello.ints"), 2)
-	assert.Equal(t, "bar", v.GetString("fu"))
+	assert.Equal(t, "bar", mustGetString(t, v, "fu"))
 }
 
 func TestMergeConfigWithSetConfigFile(t *testing.T) {
@@ -60,7 +62,7 @@ func TestMergeConfigWithSetConfigFile(t *testing.T) {
 	v.SetConfigFile("config.yaml")
 	err := v.MergeConfig(bytes.NewBuffer(yamlMergeExampleSrc))
 	require.NoError(t, err)
-	assert.Equal(t, 45000, v.GetInt("hello.pop"))
+	assert.Equal(t, 45000, mustGetInt(t, v, "hello.pop"))
 }
 
 func TestMergeConfigOverrideType(t *testing.T) {
@@ -72,8 +74,8 @@ func TestMergeConfigOverrideType(t *testing.T) {
 	err = v.MergeConfig(bytes.NewBuffer(jsonMergeExampleSrc))
 	require.NoError(t, err)
 
-	assert.Equal(t, "pop str", v.GetString("hello.pop"))
-	assert.Equal(t, "foo str", v.GetString("hello.foo"))
+	assert.Equal(t, "pop str", mustGetString(t, v, "hello.pop"))
+	assert.Equal(t, "foo str", mustGetString(t, v, "hello.foo"))
 }
 
 func TestMergeConfigNoMerge(t *testing.T) {
@@ -82,18 +84,19 @@ func TestMergeConfigNoMerge(t *testing.T) {
 	err := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
 	require.NoError(t, err)
 
-	assert.Equal(t, 37890, v.GetInt("hello.pop"))
+	assert.Equal(t, 37890, mustGetInt(t, v, "hello.pop"))
 	assert.Len(t, v.GetStringSlice("hello.world"), 4)
-	assert.Empty(t, v.GetString("fu"))
+	_, st := v.GetString("fu")
+	assert.False(t, st.Ok())
 
 	err = v.ReadConfig(bytes.NewBuffer(yamlMergeExampleSrc))
 	require.NoError(t, err)
 
-	assert.Equal(t, 45000, v.GetInt("hello.pop"))
+	assert.Equal(t, 45000, mustGetInt(t, v, "hello.pop"))
 	assert.Empty(t, v.GetStringSlice("hello.world"))
 	assert.Len(t, v.GetStringSlice("hello.universe"), 2)
 	assert.Len(t, v.GetIntSlice("hello.ints"), 2)
-	assert.Equal(t, "bar", v.GetString("fu"))
+	assert.Equal(t, "bar", mustGetString(t, v, "fu"))
 }
 
 func TestMergeConfigMap(t *testing.T) {
@@ -104,7 +107,7 @@ func TestMergeConfigMap(t *testing.T) {
 
 	assertFn := func(i int) {
 		large := v.GetInt64("hello.largenum")
-		pop := v.GetInt("hello.pop")
+		pop := mustGetInt(t, v, "hello.pop")
 		assert.Equal(t, int64(765432101234567), large)
 		assert.Equal(t, i, pop)
 	}
@@ -123,7 +126,7 @@ func TestMergeConfigMap(t *testing.T) {
 	err = v.MergeConfigMap(update)
 	require.NoError(t, err)
 
-	assert.Equal(t, 345, v.GetInt("world.rock"))
+	assert.Equal(t, 345, mustGetInt(t, v, "world.rock"))
 
 	assertFn(1234)
 }
