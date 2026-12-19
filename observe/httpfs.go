@@ -77,6 +77,12 @@ func NewHTTPObserver() *HTTPObserver {
 // the content and call ApplyStandard after successful parsing.
 func (o *HTTPObserver) Bootstrap(option Option) (string, status.Status) {
 	uri := option.Identity.Url
+	if err := uri.Normalize(); err != nil {
+		return "", status.InvalidArgumentWrap(
+			"invalid HTTP configuration URI",
+			err,
+		)
+	}
 
 	if uri.Type != identity.HTTPType && uri.Type != identity.HTTPSType {
 		return "", status.InvalidArgumentErrorf(
@@ -491,7 +497,7 @@ func buildHTTPURL(uri identity.Uri) (string, error) {
 	u := url.URL{
 		Scheme:   scheme,
 		Host:     host,
-		Path:     uri.Path,
+		Path:     uri.KeyPath,
 		RawQuery: uri.RawQuery,
 	}
 

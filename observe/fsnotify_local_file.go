@@ -67,19 +67,18 @@ func (o *LocalFileObserver) Bootstrap(option Option) (string, status.Status) {
 		)
 	}
 
-	path, st := localFilePath(option.Identity.Url)
-	if !st.Ok() {
-		return "", st
-	}
-
-	path, err := filepath.Abs(path)
-	if err != nil {
-		return "", status.InternalWrap(
-			"failed to resolve configuration file path",
+	uri := option.Identity.Url
+	if err := uri.Normalize(); err != nil {
+		return "", status.InvalidArgumentWrap(
+			"invalid local configuration URI",
 			err,
 		)
 	}
-	path = filepath.Clean(path)
+
+	path, st := localFilePath(uri)
+	if !st.Ok() {
+		return "", st
+	}
 
 	content, err := os.ReadFile(path)
 	if err != nil {

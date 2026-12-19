@@ -72,13 +72,20 @@ func NewRedisObserver() *RedisObserver {
 func (o *RedisObserver) Bootstrap(option Option) (string, status.Status) {
 
 	uri := option.Identity.Url
+	if err := uri.Normalize(); err != nil {
+		return "", status.InvalidArgumentWrap(
+			"invalid Redis configuration URI",
+			err,
+		)
+	}
+
 	if uri.Type != identity.RedisType {
 		return "", status.InvalidArgumentErrorf(
 			"Redis observer requires a Redis identity",
 		)
 	}
 
-	if uri.Path == "" {
+	if uri.KeyPath == "" {
 		return "", status.InvalidArgumentErrorf(
 			"Redis configuration key must not be empty",
 		)
@@ -151,14 +158,14 @@ func (o *RedisObserver) Bootstrap(option Option) (string, status.Status) {
 	)
 	defer cancel()
 
-	content, err := client.Get(ctx, uri.Path).Result()
+	content, err := client.Get(ctx, uri.KeyPath).Result()
 	if err != nil {
 		client.Close()
 
 		if err == redis.Nil {
 			return "", status.FailedPreconditionErrorf(
 				"Redis configuration key does not exist: %q",
-				uri.Path,
+				uri.KeyPath,
 			)
 		}
 
@@ -186,7 +193,7 @@ func (o *RedisObserver) Bootstrap(option Option) (string, status.Status) {
 	}
 
 	o.client = client
-	o.key = uri.Path
+	o.key = uri.KeyPath
 	o.interval = interval
 	o.timeout = timeout
 

@@ -71,6 +71,12 @@ func NewEtcdObserver() *EtcdObserver {
 // the content and call ApplyStandard after successful parsing.
 func (o *EtcdObserver) Bootstrap(option Option) (string, status.Status) {
 	uri := option.Identity.Url
+	if err := uri.Normalize(); err != nil {
+		return "", status.InvalidArgumentWrap(
+			"invalid etcd configuration URI",
+			err,
+		)
+	}
 
 	if uri.Type != identity.EtcdType {
 		return "", status.InvalidArgumentErrorf(
@@ -78,7 +84,7 @@ func (o *EtcdObserver) Bootstrap(option Option) (string, status.Status) {
 		)
 	}
 
-	key := strings.TrimPrefix(uri.Path, "/")
+	key := uri.KeyPath
 	if key == "" {
 		return "", status.InvalidArgumentErrorf(
 			"etcd configuration key must not be empty",

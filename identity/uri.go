@@ -34,8 +34,20 @@ type Uri struct {
 	KeyPath  string
 }
 
-// Parse parses a URI or local filesystem path.
+// Parse parses a URI or local filesystem path and normalizes its key path.
 func Parse(raw string) (*Uri, error) {
+	u, err := parseURI(raw)
+	if err != nil {
+		return nil, err
+	}
+	if err := u.Normalize(); err != nil {
+		return nil, err
+	}
+	return u, nil
+}
+
+// parseURI parses URI fields without deriving the backend key path.
+func parseURI(raw string) (*Uri, error) {
 	if raw == "" {
 		return nil, fmt.Errorf("URI cannot be empty")
 	}
@@ -123,7 +135,7 @@ func newLocalFile(path string) *Uri {
 	return &Uri{
 		Type:   LocalFileType,
 		Scheme: "file",
-		Path:   filepath.Clean(path),
+		Path:   path,
 	}
 }
 
@@ -182,12 +194,7 @@ func (u *Uri) LocalPath() string {
 	if u == nil || u.Type != LocalFileType {
 		return ""
 	}
-
-	if u.Host != "" {
-		return filepath.Join(string(filepath.Separator)+string(filepath.Separator)+u.Host, filepath.FromSlash(u.Path))
-	}
-
-	return filepath.FromSlash(u.Path)
+	return u.KeyPath
 }
 
 // IsLocalFile reports whether this is a local filesystem URI.
@@ -253,9 +260,30 @@ func (u *Uri) Normalize() error {
 		return fmt.Errorf("URI cannot be nil")
 	}
 
+	var keyPath string
+
 	switch u.Type {
 	case LocalFileType:
-		path := u.LocalPath()
+		path := u.Path
+
+		if u.Host != "" {
+			if runtime.GOOS == "windows" {
+				path = `\\` + u.Host + `\` +
+					strings.TrimLeft(filepath.FromSlash(path), `\/`)
+			} else {
+				path = "//" + u.Host + "/" +
+					strings.TrimLeft(filepath.ToSlash(path), "/")
+			}
+		} else {
+			if runtime.GOOS == "windows" &&
+				len(path) >= 3 &&
+				path[0] == '/' &&
+				path[2] == ':' {
+				path = path[1:]
+			}
+			path = filepath.FromSlash(path)
+		}
+
 		if path == "" {
 			return fmt.Errorf("local file path cannot be empty")
 		}
@@ -264,25 +292,34 @@ func (u *Uri) Normalize() error {
 		if err != nil {
 			return fmt.Errorf("normalize local file path %q: %w", path, err)
 		}
+		keyPath = filepath.Clean(abs)
 
-		u.KeyPath = filepath.Clean(abs)
-
-	case EtcdType, RedisType:
+	case EtcdType:
 		if u.Path == "" {
-			return fmt.Errorf("URI path cannot be empty")
+			return fmt.Errorf("etcd key cannot be empty")
 		}
-		u.KeyPath = u.Path
+		keyPath = strings.TrimPrefix(u.Path, "/")
+
+	case RedisType:
+		if u.Path == "" {
+			return fmt.Errorf("Redis key cannot be empty")
+		}
+		keyPath = u.Path
 
 	case HTTPType, HTTPSType:
-		if u.Path == "" {
-			u.KeyPath = "/"
-		} else {
-			u.KeyPath = u.Path
+		keyPath = u.Path
+		if keyPath == "" {
+			keyPath = "/"
 		}
 
 	default:
 		return fmt.Errorf("unsupported URI type: %d", u.Type)
 	}
 
+	if (u.Type == EtcdType || u.Type == RedisType) && keyPath == "" {
+		return fmt.Errorf("URI key cannot be empty")
+	}
+
+	u.KeyPath = keyPath
 	return nil
 }

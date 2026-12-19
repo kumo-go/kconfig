@@ -17,9 +17,6 @@ package observe
 import (
 	"context"
 	"os"
-	"path/filepath"
-	"runtime"
-	"strings"
 	"sync"
 	"time"
 
@@ -71,7 +68,15 @@ func (o *PeriodLocalObserver) Bootstrap(option Option) (string, status.Status) {
 		)
 	}
 
-	path, st := localFilePath(option.Identity.Url)
+	uri := option.Identity.Url
+	if err := uri.Normalize(); err != nil {
+		return "", status.InvalidArgumentWrap(
+			"invalid local configuration URI",
+			err,
+		)
+	}
+
+	path, st := localFilePath(uri)
 	if !st.Ok() {
 		return "", st
 	}
@@ -302,40 +307,10 @@ func localFilePath(uri identity.Uri) (string, status.Status) {
 			"unsupported URI type for local file observer",
 		)
 	}
-
-	path := uri.Path
-	if path == "" {
+	if uri.KeyPath == "" {
 		return "", status.InvalidArgumentErrorf(
 			"local configuration file path must not be empty",
 		)
 	}
-
-	if uri.Host != "" {
-		// A file URI with a host represents a UNC/network path.
-		if runtime.GOOS == "windows" {
-			path = `\\` + uri.Host + `\` +
-				strings.TrimLeft(filepath.FromSlash(path), `\/`)
-		} else {
-			path = "//" + uri.Host + "/" +
-				strings.TrimLeft(filepath.ToSlash(path), "/")
-		}
-	} else {
-		// Windows file URIs commonly use /C:/path.
-		if runtime.GOOS == "windows" &&
-			len(path) >= 3 &&
-			path[0] == '/' &&
-			path[2] == ':' {
-			path = path[1:]
-		}
-
-		path = filepath.FromSlash(path)
-	}
-
-	if path == "" {
-		return "", status.InvalidArgumentErrorf(
-			"local configuration file path must not be empty",
-		)
-	}
-
-	return filepath.Clean(path), status.OkStatus()
+	return uri.KeyPath, status.OkStatus()
 }

@@ -70,7 +70,7 @@ func NewIdentity(raw string) (*Identity, error) {
 	}
 
 	return &Identity{
-		Type: detectConfigType(uri.Path),
+		Type: detectConfigType(uri.KeyPath),
 		Url:  *uri,
 	}, nil
 }
