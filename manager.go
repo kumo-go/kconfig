@@ -12,12 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
+//
 
 package kconfig
 
 import (
 	"sync"
 
+	"github.com/kumo-go/kconfig/observe"
 	"github.com/kumo-go/status"
 )
 
@@ -53,12 +55,148 @@ type ConfigManager struct {
 	// loadMu serializes complete load operations so concurrent loads
 	// cannot interleave. Lock order: loadMu -> mu.
 	loadMu sync.Mutex
+
+	// observeMu protects observer lifecycle operations.
+	observeMu sync.Mutex
+	observer  observe.Observer
+	observing bool
+}
+
+// SetObserver sets the configuration observer.
+//
+// The observer must have completed Bootstrap and the caller must have
+// parsed and applied its initial configuration using ApplyStandard.
+//
+// An observer can only be assigned once. Replacing it requires creating
+// a new ConfigManager after stopping the current manager.
+func (m *ConfigManager) SetObserver(observer observe.Observer) status.Status {
+	if observer == nil {
+		return status.InvalidArgumentErrorf("observer is nil")
+	}
+
+	m.observeMu.Lock()
+	defer m.observeMu.Unlock()
+
+	if m.observer != nil {
+		return status.FailedPreconditionErrorf(
+			"observer has already been set",
+		)
+	}
+
+	m.observer = observer
+	return status.OkStatus()
+}
+
+// StartObserve starts observing configuration changes.
+//
+// The observer must have completed Bootstrap and its initial configuration
+// must already have been applied using ApplyStandard.
+func (m *ConfigManager) StartObserve() status.Status {
+	m.observeMu.Lock()
+	defer m.observeMu.Unlock()
+
+	if m.observer == nil {
+		return status.FailedPreconditionErrorf(
+			"observer is not initialized",
+		)
+	}
+
+	if m.observing {
+		return status.FailedPreconditionErrorf(
+			"observer is already running",
+		)
+	}
+
+	if st := m.observer.Start(m); !st.Ok() {
+		return st
+	}
+
+	m.observing = true
+	return status.OkStatus()
+}
+
+// StopObserve stops observing configuration changes.
+//
+// The observer remains assigned to this manager and can be started again.
+func (m *ConfigManager) StopObserve() status.Status {
+	m.observeMu.Lock()
+	defer m.observeMu.Unlock()
+
+	if m.observer == nil {
+		return status.FailedPreconditionErrorf(
+			"observer is not initialized",
+		)
+	}
+
+	if !m.observing {
+		return status.OkStatus()
+	}
+
+	if st := m.observer.Stop(); !st.Ok() {
+		return st
+	}
+
+	m.observing = false
+	return status.OkStatus()
+}
+
+// ReceiveItem processes a configuration update delivered by an Observer.
+//
+// The Observer commits the new Standard after this method returns OK.
+// Therefore, this method must not call ApplyStandard.
+func (m *ConfigManager) ReceiveItem(item observe.Item) status.Status {
+	m.loadMu.Lock()
+	defer m.loadMu.Unlock()
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.Creator == nil {
+		return status.FailedPreconditionErrorf(
+			"config creator is not initialized",
+		)
+	}
+
+	loadConf := m.Creator("observed")
+	if loadConf == nil {
+		return status.InternalErrorf(
+			"config creator returned nil",
+		)
+	}
+
+	if st := loadConf.LoadString(item.NewConfig); !st.Ok() {
+		return st
+	}
+
+	var (
+		result Config
+		st     status.Status
+	)
+
+	if m.OnlineConfig == nil {
+		result, st = m.OnLoad(loadConf)
+	} else {
+		result, st = m.OnChange(loadConf)
+	}
+
+	if !st.Ok() {
+		return st
+	}
+
+	if result == nil {
+		return status.InternalErrorf(
+			"configuration processing returned nil",
+		)
+	}
+
+	m.ObservedConfig = loadConf
+	m.OnlineConfig = result
+
+	return status.OkStatus()
 }
 
 // LoadConfigFile loads a configuration file and applies registered triggers.
 func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
-	// Serialize complete load operations so concurrent loads cannot
-	// interleave.
 	m.loadMu.Lock()
 	defer m.loadMu.Unlock()
 
@@ -66,16 +204,22 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 	defer m.mu.Unlock()
 
 	if path == "" {
-		return nil, status.InvalidArgumentErrorf("configuration file path is empty")
+		return nil, status.InvalidArgumentErrorf(
+			"configuration file path is empty",
+		)
 	}
 
 	if m.Creator == nil {
-		return nil, status.FailedPreconditionErrorf("config creator is not initialized")
+		return nil, status.FailedPreconditionErrorf(
+			"config creator is not initialized",
+		)
 	}
 
 	loadConf := m.Creator(path)
 	if loadConf == nil {
-		return nil, status.InternalErrorf("config creator returned nil")
+		return nil, status.InternalErrorf(
+			"config creator returned nil",
+		)
 	}
 
 	if st := loadConf.LoadFile(path); !st.Ok() {
@@ -96,12 +240,13 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 	}
 
 	if !st.Ok() {
-		// Processing failed: keep the previously valid configuration.
 		return nil, st
 	}
 
 	if result == nil {
-		return nil, status.InternalErrorf("configuration processing returned nil")
+		return nil, status.InternalErrorf(
+			"configuration processing returned nil",
+		)
 	}
 
 	m.OnlineConfig = result
@@ -118,12 +263,16 @@ func (m *ConfigManager) OnLoad(loadConf Config) (Config, status.Status) {
 	}
 
 	if m.Creator == nil {
-		return nil, status.FailedPreconditionErrorf("config creator is not initialized")
+		return nil, status.FailedPreconditionErrorf(
+			"config creator is not initialized",
+		)
 	}
 
 	out := m.Creator("online")
 	if out == nil {
-		return nil, status.InternalErrorf("config creator returned nil output")
+		return nil, status.InternalErrorf(
+			"config creator returned nil output",
+		)
 	}
 
 	for _, trigger := range triggers {
@@ -148,12 +297,16 @@ func (m *ConfigManager) OnChange(loadConf Config) (Config, status.Status) {
 	}
 
 	if m.Creator == nil {
-		return nil, status.FailedPreconditionErrorf("config creator is not initialized")
+		return nil, status.FailedPreconditionErrorf(
+			"config creator is not initialized",
+		)
 	}
 
 	out := m.Creator("online")
 	if out == nil {
-		return nil, status.InternalErrorf("config creator returned nil output")
+		return nil, status.InternalErrorf(
+			"config creator returned nil output",
+		)
 	}
 
 	for _, trigger := range triggers {
@@ -187,11 +340,15 @@ func (m *ConfigManager) ConfigTriggers() []ConfigTrigger {
 // SaveConfigFile saves the supplied configuration to a file.
 func (m *ConfigManager) SaveConfigFile(path string, c Config) status.Status {
 	if path == "" {
-		return status.InvalidArgumentErrorf("configuration file path is empty")
+		return status.InvalidArgumentErrorf(
+			"configuration file path is empty",
+		)
 	}
 
 	if c == nil {
-		return status.InvalidArgumentErrorf("configuration is nil")
+		return status.InvalidArgumentErrorf(
+			"configuration is nil",
+		)
 	}
 
 	return c.Dump(path)
@@ -200,12 +357,16 @@ func (m *ConfigManager) SaveConfigFile(path string, c Config) status.Status {
 // cloneConfig creates an independent configuration instance.
 func cloneConfig(c Config) (Config, status.Status) {
 	if c == nil {
-		return nil, status.InvalidArgumentErrorf("configuration is nil")
+		return nil, status.InvalidArgumentErrorf(
+			"configuration is nil",
+		)
 	}
 
 	result := c.Clone()
 	if result == nil {
-		return nil, status.InternalErrorf("failed to clone configuration")
+		return nil, status.InternalErrorf(
+			"failed to clone configuration",
+		)
 	}
 
 	return result, status.OkStatus()
