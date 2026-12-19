@@ -31,6 +31,7 @@ type Uri struct {
 	Path     string
 	RawQuery string
 	Fragment string
+	KeyPath  string
 }
 
 // Parse parses a URI or local filesystem path.
@@ -244,4 +245,44 @@ func (u *Uri) SetUser(username, password string) {
 		return
 	}
 	u.Userinfo = url.UserPassword(username, password)
+}
+
+// Normalize normalizes the URI resource path into KeyPath.
+func (u *Uri) Normalize() error {
+	if u == nil {
+		return fmt.Errorf("URI cannot be nil")
+	}
+
+	switch u.Type {
+	case LocalFileType:
+		path := u.LocalPath()
+		if path == "" {
+			return fmt.Errorf("local file path cannot be empty")
+		}
+
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return fmt.Errorf("normalize local file path %q: %w", path, err)
+		}
+
+		u.KeyPath = filepath.Clean(abs)
+
+	case EtcdType, RedisType:
+		if u.Path == "" {
+			return fmt.Errorf("URI path cannot be empty")
+		}
+		u.KeyPath = u.Path
+
+	case HTTPType, HTTPSType:
+		if u.Path == "" {
+			u.KeyPath = "/"
+		} else {
+			u.KeyPath = u.Path
+		}
+
+	default:
+		return fmt.Errorf("unsupported URI type: %d", u.Type)
+	}
+
+	return nil
 }
