@@ -3,18 +3,20 @@ package engine
 import (
 	"testing"
 
+	"github.com/kumo-go/status"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 type codec struct{}
 
-func (codec) Encode(_ map[string]any) ([]byte, error) {
-	return nil, nil
+func (codec) Encode(_ map[string]any) ([]byte, status.Status) {
+	return nil, status.OkStatus()
 }
 
-func (codec) Decode(_ []byte, _ map[string]any) error {
-	return nil
+func (codec) Decode(_ []byte, _ map[string]any) status.Status {
+	return status.OkStatus()
 }
 
 func TestDefaultCodecRegistry(t *testing.T) {
@@ -23,16 +25,16 @@ func TestDefaultCodecRegistry(t *testing.T) {
 
 		c := codec{}
 
-		err := registry.RegisterCodec("myformat", c)
-		require.NoError(t, err)
+		st := registry.RegisterCodec("myformat", c)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
 
-		encoder, err := registry.Encoder("myformat")
-		require.NoError(t, err)
+		encoder, st := registry.Encoder("myformat")
+		require.True(t, st.Ok(), "unexpected status: %v", st)
 
 		assert.Equal(t, c, encoder)
 
-		decoder, err := registry.Decoder("myformat")
-		require.NoError(t, err)
+		decoder, st := registry.Decoder("myformat")
+		require.True(t, st.Ok(), "unexpected status: %v", st)
 
 		assert.Equal(t, c, decoder)
 	})
@@ -40,11 +42,11 @@ func TestDefaultCodecRegistry(t *testing.T) {
 	t.Run("CodecNotFound", func(t *testing.T) {
 		registry := NewCodecRegistry()
 
-		_, err := registry.Encoder("myformat")
-		require.Error(t, err)
+		_, st := registry.Encoder("myformat")
+		require.False(t, st.Ok())
 
-		_, err = registry.Decoder("myformat")
-		require.Error(t, err)
+		_, st = registry.Decoder("myformat")
+		require.False(t, st.Ok())
 	})
 
 	t.Run("FormatIsCaseInsensitive", func(t *testing.T) {
@@ -52,33 +54,33 @@ func TestDefaultCodecRegistry(t *testing.T) {
 
 		c := codec{}
 
-		err := registry.RegisterCodec("MYFORMAT", c)
-		require.NoError(t, err)
+		st := registry.RegisterCodec("MYFORMAT", c)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
 
 		{
-			encoder, err := registry.Encoder("myformat")
-			require.NoError(t, err)
+			encoder, st := registry.Encoder("myformat")
+			require.True(t, st.Ok(), "unexpected status: %v", st)
 
 			assert.Equal(t, c, encoder)
 		}
 
 		{
-			encoder, err := registry.Encoder("MYFORMAT")
-			require.NoError(t, err)
+			encoder, st := registry.Encoder("MYFORMAT")
+			require.True(t, st.Ok(), "unexpected status: %v", st)
 
 			assert.Equal(t, c, encoder)
 		}
 
 		{
-			decoder, err := registry.Decoder("myformat")
-			require.NoError(t, err)
+			decoder, st := registry.Decoder("myformat")
+			require.True(t, st.Ok(), "unexpected status: %v", st)
 
 			assert.Equal(t, c, decoder)
 		}
 
 		{
-			decoder, err := registry.Decoder("MYFORMAT")
-			require.NoError(t, err)
+			decoder, st := registry.Decoder("MYFORMAT")
+			require.True(t, st.Ok(), "unexpected status: %v", st)
 
 			assert.Equal(t, c, decoder)
 		}
@@ -89,16 +91,16 @@ func TestDefaultCodecRegistry(t *testing.T) {
 
 		c := codec{}
 
-		err := registry.RegisterCodec("yaml", c)
-		require.NoError(t, err)
+		st := registry.RegisterCodec("yaml", c)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
 
-		encoder, err := registry.Encoder("yaml")
-		require.NoError(t, err)
+		encoder, st := registry.Encoder("yaml")
+		require.True(t, st.Ok(), "unexpected status: %v", st)
 
 		assert.Equal(t, c, encoder)
 
-		decoder, err := registry.Decoder("yaml")
-		require.NoError(t, err)
+		decoder, st := registry.Decoder("yaml")
+		require.True(t, st.Ok(), "unexpected status: %v", st)
 
 		assert.Equal(t, c, decoder)
 	})

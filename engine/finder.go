@@ -1,8 +1,7 @@
 package engine
 
 import (
-	"errors"
-
+	"github.com/kumo-go/status"
 	"github.com/spf13/afero"
 )
 
@@ -19,7 +18,7 @@ func WithFinder(f Finder) Option {
 
 // Finder looks for files and directories in an [afero.Fs] filesystem.
 type Finder interface {
-	Find(fsys afero.Fs) ([]string, error)
+	Find(fsys afero.Fs) ([]string, status.Status)
 }
 
 // Finders combines multiple finders into one.
@@ -33,23 +32,28 @@ type combinedFinder struct {
 }
 
 // Find implements the [Finder] interface.
-func (c *combinedFinder) Find(fsys afero.Fs) ([]string, error) {
+func (c *combinedFinder) Find(fsys afero.Fs) ([]string, status.Status) {
 	var results []string
-	var errs []error
+	var multi status.MultiStatus
 
 	for _, finder := range c.finders {
 		if finder == nil {
 			continue
 		}
 
-		r, err := finder.Find(fsys)
-		if err != nil {
-			errs = append(errs, err)
+		r, st := finder.Find(fsys)
+		if !st.Ok() {
+			multi.Append(st)
 			continue
 		}
 
 		results = append(results, r...)
 	}
 
-	return results, errors.Join(errs...)
+	if multi.Ok() {
+		return results, status.OkStatus()
+	}
+
+	_, first, _ := multi.FirstError()
+	return results, status.Wrap(first.Code(), multi.Error(), multi)
 }

@@ -6,11 +6,12 @@
 package engine
 
 import (
-	"github.com/kumo-go/status"
-	"github.com/spf13/cast"
 	"reflect"
 	"strings"
 	"time"
+
+	"github.com/kumo-go/status"
+	"github.com/spf13/cast"
 )
 
 func GetEnvPrefix() string { return v.GetEnvPrefix() }
@@ -251,4 +252,84 @@ func (v *Engine) InConfig(key string) bool {
 	path := strings.Split(lcaseKey, v.keyDelim)
 
 	return v.searchIndexableWithPathPrefixes(v.config, path) != nil
+}
+
+// getValueForConversion returns the effective raw value associated with key.
+// It deliberately avoids Get so that typeByDefValue cannot silently convert
+// the value before the strict conversion is performed.
+func (v *Engine) getValueForConversion(key string) (any, status.Status) {
+	value := v.find(strings.ToLower(key), true)
+	if value == nil {
+		return nil, status.NotFoundErrorf("key %q not found", key)
+	}
+
+	return value, status.OkStatus()
+}
+
+// GetString returns the value associated with key as a string.
+func (v *Engine) GetString(key string) (string, status.Status) {
+	value, st := v.getValueForConversion(key)
+	if !st.Ok() {
+		return "", st
+	}
+
+	result, err := cast.ToStringE(value)
+	if err != nil {
+		return "", status.InvalidArgumentErrorf(
+			"convert key %q to string: %v", key, err,
+		)
+	}
+
+	return result, status.OkStatus()
+}
+
+// GetBool returns the value associated with key as a bool.
+func (v *Engine) GetBool(key string) (bool, status.Status) {
+	value, st := v.getValueForConversion(key)
+	if !st.Ok() {
+		return false, st
+	}
+
+	result, err := cast.ToBoolE(value)
+	if err != nil {
+		return false, status.InvalidArgumentErrorf(
+			"convert key %q to bool: %v", key, err,
+		)
+	}
+
+	return result, status.OkStatus()
+}
+
+// GetInt returns the value associated with key as an int.
+func (v *Engine) GetInt(key string) (int, status.Status) {
+	value, st := v.getValueForConversion(key)
+	if !st.Ok() {
+		return 0, st
+	}
+
+	result, err := cast.ToIntE(value)
+	if err != nil {
+		return 0, status.InvalidArgumentErrorf(
+			"convert key %q to int: %v", key, err,
+		)
+	}
+
+	return result, status.OkStatus()
+}
+
+// GetFloat64 returns the value associated with key as a float64.
+func (v *Engine) GetFloat64(key string) (float64, status.Status) {
+	value, st := v.getValueForConversion(key)
+	if !st.Ok() {
+		return 0, st
+	}
+
+	result, err := cast.ToFloat64E(value)
+	if err != nil {
+		return 0, status.InvalidArgumentErrorf(
+			"convert key %q to float64: %v", key, err,
+		)
+	}
+
+	return result, status.OkStatus()
 }

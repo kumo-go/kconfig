@@ -11,7 +11,6 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-//
 
 package kconfig
 
@@ -24,8 +23,6 @@ import (
 
 	"github.com/kumo-go/kconfig/engine"
 	"github.com/kumo-go/status"
-
-	"reflect"
 )
 
 type viperConfig struct {
@@ -35,7 +32,7 @@ type viperConfig struct {
 	name string
 }
 
-// NewViperConfig creates a Engine-backed configuration.
+// NewViperConfig creates an Engine-backed configuration.
 func NewViperConfig(name string) Config {
 	return newViperConfig(engine.New(), name)
 }
@@ -62,8 +59,8 @@ func (c *viperConfig) Name() string {
 func (c *viperConfig) Clone() Config {
 	v := engine.New()
 
-	if err := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); err != nil {
-		panic(err)
+	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
+		panic(st)
 	}
 
 	return newViperConfig(v, c.name)
@@ -107,8 +104,8 @@ func (c *viperConfig) Exists(key string) bool {
 func (c *viperConfig) Dump(path string) status.Status {
 	v := engine.New()
 
-	if err := v.MergeConfigMap(c.v.AllSettings()); err != nil {
-		return status.InternalErrorf("merge configuration: %v", err)
+	if st := v.MergeConfigMap(c.v.AllSettings()); !st.Ok() {
+		return st
 	}
 
 	return dumpViperConfig(v, path)
@@ -148,8 +145,8 @@ func (c *viperConfig) Sub(key string) Config {
 	}
 
 	v := engine.New()
-	if err := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); err != nil {
-		panic(err)
+	if st := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); !st.Ok() {
+		panic(st)
 	}
 
 	return newViperConfig(v, c.name+"."+key)
@@ -163,8 +160,8 @@ func (c *viperConfigView) Sub(key string) Config {
 	}
 
 	v := engine.New()
-	if err := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); err != nil {
-		panic(err)
+	if st := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); !st.Ok() {
+		panic(st)
 	}
 
 	return newViperConfig(v, c.name+"."+key)
@@ -188,11 +185,7 @@ func (c *viperConfig) LoadFile(path string) status.Status {
 	c.v.SetConfigFile(path)
 	c.v.SetConfigType(configType)
 
-	if err := c.v.ReadInConfig(); err != nil {
-		return status.InternalErrorf("load configuration file %q: %v", path, err)
-	}
-
-	return status.OkStatus()
+	return c.v.ReadInConfig()
 }
 
 // LoadString loads configuration from a string.
@@ -204,11 +197,7 @@ func (c *viperConfig) LoadString(content string) status.Status {
 
 	c.v.SetConfigType(configType)
 
-	if err := c.v.ReadConfig(bytes.NewBufferString(content)); err != nil {
-		return status.InvalidArgumentErrorf("load configuration string: %v", err)
-	}
-
-	return status.OkStatus()
+	return c.v.ReadConfig(bytes.NewBufferString(content))
 }
 
 // SetRaw sets the value associated with key.
@@ -285,18 +274,18 @@ func dumpViperConfig(v *engine.Engine, path string) status.Status {
 	v.SetConfigType(configType)
 
 	var buf bytes.Buffer
-	if err := v.WriteConfigTo(&buf); err != nil {
-		return status.InternalErrorf("marshal configuration: %v", err)
+	if st := v.WriteConfigTo(&buf); !st.Ok() {
+		return st
 	}
 
 	if err := os.WriteFile(path, buf.Bytes(), 0644); err != nil {
-		return status.InternalErrorf("write configuration file %q: %v", path, err)
+		return status.InternalWrap(err.Error(), err)
 	}
 
 	return status.OkStatus()
 }
 
-// viperConfigView is a read-only view over a Engine instance.
+// viperConfigView is a read-only view over an Engine instance.
 type viperConfigView struct {
 	v    *engine.Engine
 	name string
@@ -310,8 +299,8 @@ func (c *viperConfigView) Name() string {
 // Clone creates an independent mutable configuration.
 func (c *viperConfigView) Clone() Config {
 	v := engine.New()
-	if err := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); err != nil {
-		panic(err)
+	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
+		panic(st)
 	}
 	return newViperConfig(v, c.name)
 }
@@ -353,8 +342,8 @@ func (c *viperConfigView) Exists(key string) bool {
 // Dump writes the effective configuration to path.
 func (c *viperConfigView) Dump(path string) status.Status {
 	v := engine.New()
-	if err := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); err != nil {
-		return status.InternalErrorf("merge configuration: %v", err)
+	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
+		return st
 	}
 	return dumpViperConfig(v, path)
 }
@@ -387,12 +376,12 @@ func (c *viperConfigView) ContainPrefix(prefix string) bool {
 
 // Observe watches the configuration file for changes.
 func (c *viperConfig) Observe(path string) status.Status {
-	if _, err := os.Stat(path); err != nil {
-		return status.InternalErrorf("observe configuration file: %v", err)
-	}
-
 	if path == "" {
 		return status.InvalidArgumentErrorf("configuration file path is empty")
+	}
+
+	if _, err := os.Stat(path); err != nil {
+		return status.InternalWrap(err.Error(), err)
 	}
 
 	c.v.SetConfigFile(path)
@@ -400,70 +389,3 @@ func (c *viperConfig) Observe(path string) status.Status {
 
 	return status.OkStatus()
 }
-
-func cloneConfigMap(src map[string]any) map[string]any {
-	if src == nil {
-		return nil
-	}
-
-	dst := make(map[string]any, len(src))
-	for key, value := range src {
-		dst[key] = cloneConfigValue(value)
-	}
-	return dst
-}
-
-func cloneConfigValue(value any) any {
-	if value == nil {
-		return nil
-	}
-	return cloneReflectValue(reflect.ValueOf(value)).Interface()
-}
-
-func cloneReflectValue(value reflect.Value) reflect.Value {
-	switch value.Kind() {
-	case reflect.Interface:
-		if value.IsNil() {
-			return reflect.Zero(value.Type())
-		}
-		result := reflect.New(value.Type()).Elem()
-		result.Set(cloneReflectValue(value.Elem()))
-		return result
-
-	case reflect.Map:
-		if value.IsNil() {
-			return reflect.Zero(value.Type())
-		}
-		result := reflect.MakeMapWithSize(value.Type(), value.Len())
-		iter := value.MapRange()
-		for iter.Next() {
-			result.SetMapIndex(iter.Key(), cloneReflectValue(iter.Value()))
-		}
-		return result
-
-	case reflect.Slice:
-		if value.IsNil() {
-			return reflect.Zero(value.Type())
-		}
-		result := reflect.MakeSlice(value.Type(), value.Len(), value.Len())
-		for i := 0; i < value.Len(); i++ {
-			result.Index(i).Set(cloneReflectValue(value.Index(i)))
-		}
-		return result
-
-	case reflect.Array:
-		result := reflect.New(value.Type()).Elem()
-		for i := 0; i < value.Len(); i++ {
-			result.Index(i).Set(cloneReflectValue(value.Index(i)))
-		}
-		return result
-
-	default:
-		return value
-	}
-}
-
-var (
-	_ Config     = (*viperConfig)(nil)
-	_ ConfigView = (*viperConfigView)(nil)
-)

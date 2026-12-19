@@ -102,24 +102,24 @@ func requireManagerString(t *testing.T, c Config, key, want string) {
 func TestConfigManagerLoadConfigFileValidation(t *testing.T) {
 	tests := []struct {
 		name    string
-		manager ConfigManager
+		manager *ConfigManager
 		path    string
 	}{
 		{
 			name: "empty path",
-			manager: ConfigManager{
+			manager: &ConfigManager{
 				Creator: NewViperConfig,
 			},
 			path: "",
 		},
 		{
 			name:    "nil creator",
-			manager: ConfigManager{},
+			manager: &ConfigManager{},
 			path:    "config.yaml",
 		},
 		{
 			name: "nil config creator result",
-			manager: ConfigManager{
+			manager: &ConfigManager{
 				Creator: func(string) Config {
 					return nil
 				},

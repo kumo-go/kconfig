@@ -30,11 +30,11 @@ func TestBindFlagValueSet(t *testing.T) {
 
 	flagValueSet := pflagValueSet{flagSet}
 
-	err := BindFlagValues(flagValueSet)
-	require.NoError(t, err, "error binding flag set")
+	st := BindFlagValues(flagValueSet)
+	require.True(t, st.Ok(), "error binding flag set: %v", st)
 
 	flagSet.VisitAll(func(flag *pflag.Flag) {
-		flag.Value.Set(mutatedTestValues[flag.Name])
+		require.NoError(t, flag.Value.Set(mutatedTestValues[flag.Name]))
 		flag.Changed = true
 	})
 
@@ -54,11 +54,12 @@ func TestBindFlagValue(t *testing.T) {
 	}
 
 	flagValue := pflagValue{flag}
-	BindFlagValue("testvalue", flagValue)
+	st := BindFlagValue("testvalue", flagValue)
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, testString, Get("testvalue"))
 
-	flag.Value.Set("testing_mutate")
+	require.NoError(t, flag.Value.Set("testing_mutate"))
 	flag.Changed = true // hack for pflag usage
 
 	assert.Equal(t, "testing_mutate", Get("testvalue"))

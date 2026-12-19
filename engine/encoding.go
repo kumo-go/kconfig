@@ -3,7 +3,6 @@ package engine
 import (
 	"bufio"
 	"bytes"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -13,16 +12,17 @@ import (
 	"github.com/kumo-go/kconfig/internal/encoding/json"
 	"github.com/kumo-go/kconfig/internal/encoding/toml"
 	"github.com/kumo-go/kconfig/internal/encoding/yaml"
+	"github.com/kumo-go/status"
 )
 
 // Encoder encodes Engine's internal data structures into a byte representation.
 type Encoder interface {
-	Encode(v map[string]any) ([]byte, error)
+	Encode(v map[string]any) ([]byte, status.Status)
 }
 
 // Decoder decodes the contents of a byte slice into Engine's internal data structures.
 type Decoder interface {
-	Decode(b []byte, v map[string]any) error
+	Decode(b []byte, v map[string]any) status.Status
 }
 
 // Codec combines Encoder and Decoder interfaces.
@@ -33,12 +33,12 @@ type Codec interface {
 
 // EncoderRegistry returns an Encoder for a given format.
 type EncoderRegistry interface {
-	Encoder(format string) (Encoder, error)
+	Encoder(format string) (Encoder, status.Status)
 }
 
 // DecoderRegistry returns a Decoder for a given format.
 type DecoderRegistry interface {
-	Decoder(format string) (Decoder, error)
+	Decoder(format string) (Decoder, status.Status)
 }
 
 // CodecRegistry combines EncoderRegistry and DecoderRegistry interfaces.
@@ -97,12 +97,12 @@ func (r *DefaultCodecRegistry) init() {
 }
 
 // RegisterCodec registers a custom Codec.
-func (r *DefaultCodecRegistry) RegisterCodec(format string, codec Codec) error {
+func (r *DefaultCodecRegistry) RegisterCodec(format string, codec Codec) status.Status {
 	if strings.TrimSpace(format) == "" {
-		return errors.New("codec format is empty")
+		return status.InvalidArgumentErrorf("codec format is empty")
 	}
 	if codec == nil {
-		return errors.New("codec is nil")
+		return status.InvalidArgumentErrorf("codec is nil")
 	}
 
 	r.init()
@@ -111,25 +111,25 @@ func (r *DefaultCodecRegistry) RegisterCodec(format string, codec Codec) error {
 	defer r.mu.Unlock()
 
 	r.codecs[strings.ToLower(format)] = codec
-	return nil
+	return status.OkStatus()
 }
 
 // Encoder implements EncoderRegistry.
-func (r *DefaultCodecRegistry) Encoder(format string) (Encoder, error) {
+func (r *DefaultCodecRegistry) Encoder(format string) (Encoder, status.Status) {
 	codec, ok := r.codec(format)
 	if !ok {
-		return nil, errors.New("encoder not found for this format")
+		return nil, status.NotFoundErrorf("encoder not found for format %q", format)
 	}
-	return codec, nil
+	return codec, status.OkStatus()
 }
 
 // Decoder implements DecoderRegistry.
-func (r *DefaultCodecRegistry) Decoder(format string) (Decoder, error) {
+func (r *DefaultCodecRegistry) Decoder(format string) (Decoder, status.Status) {
 	codec, ok := r.codec(format)
 	if !ok {
-		return nil, errors.New("decoder not found for this format")
+		return nil, status.NotFoundErrorf("decoder not found for format %q", format)
 	}
-	return codec, nil
+	return codec, status.OkStatus()
 }
 
 func (r *DefaultCodecRegistry) codec(format string) (Codec, bool) {
@@ -166,7 +166,7 @@ type iniCodec struct {
 	dotKeys bool
 }
 
-func (c iniCodec) Decode(data []byte, target map[string]any) error {
+func (c iniCodec) Decode(data []byte, target map[string]any) status.Status {
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	section := ""
 
@@ -180,21 +180,21 @@ func (c iniCodec) Decode(data []byte, target map[string]any) error {
 		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
 			section = strings.TrimSpace(line[1 : len(line)-1])
 			if section == "" {
-				return fmt.Errorf("line %d: empty section name", lineNumber)
+				return status.InvalidArgumentErrorf("line %d: empty section name", lineNumber)
 			}
 			continue
 		}
 
 		index := strings.IndexAny(line, "=:")
 		if index < 0 {
-			return fmt.Errorf("line %d: invalid INI entry", lineNumber)
+			return status.InvalidArgumentErrorf("line %d: invalid INI entry", lineNumber)
 		}
 
 		key := strings.TrimSpace(line[:index])
 		value := strings.TrimSpace(line[index+1:])
 
 		if key == "" {
-			return fmt.Errorf("line %d: empty key", lineNumber)
+			return status.InvalidArgumentErrorf("line %d: empty key", lineNumber)
 		}
 
 		value = decodeINIValue(value)
@@ -206,7 +206,7 @@ func (c iniCodec) Decode(data []byte, target map[string]any) error {
 
 		if c.dotKeys {
 			if err := setINIDottedValue(target, fullKey, value); err != nil {
-				return fmt.Errorf("line %d: %w", lineNumber, err)
+				return status.InvalidArgumentWrap(fmt.Sprintf("line %d: %v", lineNumber, err), err)
 			}
 		} else if section != "" {
 			sectionMap, ok := target[section].(map[string]any)
@@ -221,10 +221,10 @@ func (c iniCodec) Decode(data []byte, target map[string]any) error {
 	}
 
 	if err := scanner.Err(); err != nil {
-		return err
+		return status.InternalWrap(err.Error(), err)
 	}
 
-	return nil
+	return status.OkStatus()
 }
 
 func decodeINIValue(value string) string {
@@ -265,7 +265,7 @@ func setINIDottedValue(target map[string]any, key string, value any) error {
 	return nil
 }
 
-func (c iniCodec) Encode(values map[string]any) ([]byte, error) {
+func (c iniCodec) Encode(values map[string]any) ([]byte, status.Status) {
 	var buf bytes.Buffer
 
 	keys := make([]string, 0, len(values))
@@ -297,5 +297,5 @@ func (c iniCodec) Encode(values map[string]any) ([]byte, error) {
 		fmt.Fprintf(&buf, "%s = %v\n", key, value)
 	}
 
-	return buf.Bytes(), nil
+	return buf.Bytes(), status.OkStatus()
 }

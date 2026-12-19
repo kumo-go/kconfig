@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/kumo-go/status"
 	"github.com/sagikazarmark/locafero"
 	"github.com/spf13/afero"
 )
@@ -16,8 +17,22 @@ func ExperimentalFinder() Option {
 	})
 }
 
+// locaferoFinderStatusAdapter adapts locafero.Finder to the Status-based Finder interface.
+type locaferoFinderStatusAdapter struct {
+	finder locafero.Finder
+}
+
+func (a locaferoFinderStatusAdapter) Find(fsys afero.Fs) ([]string, status.Status) {
+	results, err := a.finder.Find(fsys)
+	if err != nil {
+		return nil, status.UnknownWrap(err.Error(), err)
+	}
+
+	return results, status.OkStatus()
+}
+
 // Search for a config file.
-func (v *Engine) findConfigFile() (string, error) {
+func (v *Engine) findConfigFile() (string, status.Status) {
 	finder := v.finder
 
 	if finder == nil && v.experimentalFinder {
@@ -29,10 +44,12 @@ func (v *Engine) findConfigFile() (string, error) {
 			names = locafero.NameWithExtensions(v.configName, SupportedExts...)
 		}
 
-		finder = locafero.Finder{
-			Paths: v.configPaths,
-			Names: names,
-			Type:  locafero.FileTypeFile,
+		finder = locaferoFinderStatusAdapter{
+			finder: locafero.Finder{
+				Paths: v.configPaths,
+				Names: names,
+				Type:  locafero.FileTypeFile,
+			},
 		}
 	}
 
@@ -43,33 +60,34 @@ func (v *Engine) findConfigFile() (string, error) {
 	return v.findConfigFileOld()
 }
 
-func (v *Engine) findConfigFileWithFinder(finder Finder) (string, error) {
-	results, err := finder.Find(v.fs)
-	if err != nil {
-		return "", err
+func (v *Engine) findConfigFileWithFinder(finder Finder) (string, status.Status) {
+	results, st := finder.Find(v.fs)
+	if !st.Ok() {
+		return "", st
 	}
 
 	if len(results) == 0 {
-		return "", ConfigFileNotFoundError{v.configName, fmt.Sprintf("%s", v.configPaths)}
+		return "", ConfigFileNotFoundError(v.configName, fmt.Sprintf("%s", v.configPaths))
 	}
 
 	// We call clean on the final result to ensure that the path is in its canonical form.
 	// This is mostly for consistent path handling and to make sure tests pass.
-	return results[0], nil
+	return results[0], status.OkStatus()
 }
 
 // Search all configPaths for any config file.
 // Returns the first path that exists (and is a config file).
-func (v *Engine) findConfigFileOld() (string, error) {
+func (v *Engine) findConfigFileOld() (string, status.Status) {
 	v.logger.Info("searching for config in paths", "paths", v.configPaths)
 
 	for _, cp := range v.configPaths {
 		file := v.searchInPath(cp)
 		if file != "" {
-			return file, nil
+			return file, status.OkStatus()
 		}
 	}
-	return "", ConfigFileNotFoundError{v.configName, fmt.Sprintf("%s", v.configPaths)}
+
+	return "", ConfigFileNotFoundError(v.configName, fmt.Sprintf("%s", v.configPaths))
 }
 
 func (v *Engine) searchInPath(in string) (filename string) {

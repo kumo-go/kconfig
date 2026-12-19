@@ -56,8 +56,8 @@ var data = map[string]any{
 func TestCodec_Encode(t *testing.T) {
 	codec := Codec{}
 
-	b, err := codec.Encode(data)
-	require.NoError(t, err)
+	b, st := codec.Encode(data)
+	require.True(t, st.Ok(), "unexpected status: %v", st)
 
 	assert.JSONEq(t, encoded, string(b))
 }
@@ -68,8 +68,8 @@ func TestCodec_Decode(t *testing.T) {
 
 		v := map[string]any{}
 
-		err := codec.Decode([]byte(encoded), v)
-		require.NoError(t, err)
+		st := codec.Decode([]byte(encoded), v)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
 
 		assert.Equal(t, data, v)
 	})
@@ -79,9 +79,9 @@ func TestCodec_Decode(t *testing.T) {
 
 		v := map[string]any{}
 
-		err := codec.Decode([]byte(`invalid data`), v)
-		require.Error(t, err)
+		st := codec.Decode([]byte(`invalid data`), v)
+		require.False(t, st.Ok())
 
-		t.Logf("decoding failed as expected: %s", err)
+		t.Logf("decoding failed as expected: %s", st)
 	})
 }

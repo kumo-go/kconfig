@@ -42,13 +42,13 @@ var jsonExample = []byte(`{
 "name": "Cake",
 "ppu": 0.55,
 "batters": {
-        "batter": [
-                { "type": "Regular" },
-                { "type": "Chocolate" },
-                { "type": "Blueberry" },
-                { "type": "Devil's Food" }
-            ]
-    }
+		"batter": [
+				{ "type": "Regular" },
+				{ "type": "Chocolate" },
+				{ "type": "Blueberry" },
+				{ "type": "Devil's Food" }
+			]
+	}
 }`)
 
 var remoteExample = []byte(`{
@@ -84,8 +84,8 @@ func initConfig(typ, config string, v *Engine) {
 	v.SetConfigType(typ)
 	r := strings.NewReader(config)
 
-	if err := v.unmarshalReader(r, v.config); err != nil {
-		panic(err)
+	if st := v.unmarshalReader(r, v.config); !st.Ok() {
+		panic(st)
 	}
 }
 
@@ -144,69 +144,69 @@ var yamlInvalid = []byte(`hash: map
 `)
 
 var jsonWriteExpected = []byte(`{
-  "batters": {
-    "batter": [
-      {
-        "type": "Regular"
-      },
-      {
-        "type": "Chocolate"
-      },
-      {
-        "type": "Blueberry"
-      },
-      {
-        "type": "Devil's Food"
-      }
-    ]
-  },
-  "id": "0001",
-  "name": "Cake",
-  "ppu": 0.55,
-  "type": "donut"
+ "batters": {
+   "batter": [
+     {
+       "type": "Regular"
+     },
+     {
+       "type": "Chocolate"
+     },
+     {
+       "type": "Blueberry"
+     },
+     {
+       "type": "Devil's Food"
+     }
+   ]
+ },
+ "id": "0001",
+ "name": "Cake",
+ "ppu": 0.55,
+ "type": "donut"
 }`)
 
 var yamlMergeExampleTgt = []byte(`
 hello:
-    pop: 37890
-    largenum: 765432101234567
-    num2pow63: 9223372036854775808
-    universe: null
-    world:
-    - us
-    - uk
-    - fr
-    - de
+   pop: 37890
+   largenum: 765432101234567
+   num2pow63: 9223372036854775808
+   universe: null
+   world:
+   - us
+   - uk
+   - fr
+   - de
 `)
 
 var yamlMergeExampleSrc = []byte(`
 hello:
-    pop: 45000
-    largenum: 7654321001234567
-    universe:
-    - mw
-    - ad
-    ints:
-    - 1
-    - 2
+   pop: 45000
+   largenum: 7654321001234567
+   universe:
+   - mw
+   - ad
+   ints:
+   - 1
+   - 2
 fu: bar
 `)
 
 var jsonMergeExampleTgt = []byte(`
 {
-	"hello": {
-		"foo": null,
-		"pop": 123456
-	}
+   "hello": {
+      "foo": null,
+      "pop": 123456
+   }
 }
 `)
 
 var jsonMergeExampleSrc = []byte(`
 {
-	"hello": {
-		"foo": "foo str",
-		"pop": "pop str"
-	}
+   "hello": {
+      "foo": "foo str",
+      "pop": "pop str"
+   }
 }
 `)
 
@@ -231,8 +231,8 @@ func newViperWithConfigFile(t *testing.T) (*Engine, string) {
 	require.NoError(t, err)
 	v := New()
 	v.SetConfigFile(configFile)
-	err = v.ReadInConfig()
-	require.NoError(t, err)
+	st := v.ReadInConfig()
+	require.True(t, st.Ok())
 	require.Equal(t, "bar", v.Get("foo"))
 	return v, configFile
 }
@@ -255,8 +255,8 @@ func newViperWithSymlinkedConfigFile(t *testing.T) (*Engine, string, string) {
 
 	v := New()
 	v.SetConfigFile(configFile)
-	err = v.ReadInConfig()
-	require.NoError(t, err)
+	st := v.ReadInConfig()
+	require.True(t, st.Ok())
 	require.Equal(t, "bar", v.Get("foo"))
 	return v, watchDir, configFile
 }

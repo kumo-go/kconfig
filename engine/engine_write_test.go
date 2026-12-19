@@ -76,11 +76,13 @@ func TestWriteConfig(t *testing.T) {
 			v.SetConfigName(tc.fileName)
 			v.SetConfigType(tc.inConfigType)
 
-			err := v.ReadConfig(bytes.NewBuffer(tc.input))
-			require.NoError(t, err)
+			st := v.ReadConfig(bytes.NewBuffer(tc.input))
+			require.True(t, st.Ok(), st.Error())
+
 			v.SetConfigType(tc.outConfigType)
-			err = v.WriteConfigAs(tc.fileName)
-			require.NoError(t, err)
+			st = v.WriteConfigAs(tc.fileName)
+			require.True(t, st.Ok(), st.Error())
+
 			read, err := afero.ReadFile(fs, tc.fileName)
 			require.NoError(t, err)
 			assert.Equal(t, tc.expectedContent, read)
@@ -116,18 +118,21 @@ func TestWriteConfigTOML(t *testing.T) {
 			v.SetFs(fs)
 			v.SetConfigName(tc.configName)
 			v.SetConfigType(tc.configType)
-			err := v.ReadConfig(bytes.NewBuffer(tc.input))
-			require.NoError(t, err)
-			err = v.WriteConfigAs(tc.fileName)
-			require.NoError(t, err)
+
+			st := v.ReadConfig(bytes.NewBuffer(tc.input))
+			require.True(t, st.Ok(), st.Error())
+
+			st = v.WriteConfigAs(tc.fileName)
+			require.True(t, st.Ok(), st.Error())
 
 			v2 := New()
 			v2.SetFs(fs)
 			v2.SetConfigName(tc.configName)
 			v2.SetConfigType(tc.configType)
 			v2.SetConfigFile(tc.fileName)
-			err = v2.ReadInConfig()
-			require.NoError(t, err)
+
+			st = v2.ReadInConfig()
+			require.True(t, st.Ok(), st.Error())
 
 			assert.Equal(t, mustGetString(t, v, "title"), mustGetString(t, v2, "title"))
 			assert.Equal(t, mustGetString(t, v, "owner.bio"), mustGetString(t, v2, "owner.bio"))
@@ -164,18 +169,21 @@ func TestWriteConfigDotEnv(t *testing.T) {
 			v.SetFs(fs)
 			v.SetConfigName(tc.configName)
 			v.SetConfigType(tc.configType)
-			err := v.ReadConfig(bytes.NewBuffer(tc.input))
-			require.NoError(t, err)
-			err = v.WriteConfigAs(tc.fileName)
-			require.NoError(t, err)
+
+			st := v.ReadConfig(bytes.NewBuffer(tc.input))
+			require.True(t, st.Ok(), st.Error())
+
+			st = v.WriteConfigAs(tc.fileName)
+			require.True(t, st.Ok(), st.Error())
 
 			v2 := New()
 			v2.SetFs(fs)
 			v2.SetConfigName(tc.configName)
 			v2.SetConfigType(tc.configType)
 			v2.SetConfigFile(tc.fileName)
-			err = v2.ReadInConfig()
-			require.NoError(t, err)
+
+			st = v2.ReadInConfig()
+			require.True(t, st.Ok(), st.Error())
 
 			assert.Equal(t, mustGetString(t, v, "title_dotenv"), mustGetString(t, v2, "title_dotenv"))
 			assert.Equal(t, mustGetString(t, v, "type_dotenv"), mustGetString(t, v2, "type_dotenv"))
@@ -197,8 +205,13 @@ func TestSafeWriteConfig(t *testing.T) {
 	v.AddConfigPath("/test")
 	v.SetConfigName("c")
 	v.SetConfigType("yaml")
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(yamlExample)))
-	require.NoError(t, v.SafeWriteConfig())
+
+	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+	require.True(t, st.Ok(), st.Error())
+
+	st = v.SafeWriteConfig()
+	require.True(t, st.Ok(), st.Error())
+
 	read, err := afero.ReadFile(fs, testutil.AbsFilePath(t, "/test/c.yaml"))
 	require.NoError(t, err)
 	assert.YAMLEq(t, string(yamlWriteExpected), string(read))
@@ -210,21 +223,25 @@ func TestSafeWriteConfigWithMissingConfigPath(t *testing.T) {
 	v.SetFs(fs)
 	v.SetConfigName("c")
 	v.SetConfigType("yaml")
-	require.EqualError(t, v.SafeWriteConfig(), "missing configuration for 'configPath'")
+
+	st := v.SafeWriteConfig()
+	require.False(t, st.Ok())
+	assert.Contains(t, st.Error(), "missing configuration for 'configPath'")
 }
 
 func TestSafeWriteConfigWithExistingFile(t *testing.T) {
 	v := New()
 	fs := afero.NewMemMapFs()
-	fs.Create(testutil.AbsFilePath(t, "/test/c.yaml"))
+	_, err := fs.Create(testutil.AbsFilePath(t, "/test/c.yaml"))
+	require.NoError(t, err)
+
 	v.SetFs(fs)
 	v.AddConfigPath("/test")
 	v.SetConfigName("c")
 	v.SetConfigType("yaml")
-	err := v.SafeWriteConfig()
-	require.Error(t, err)
-	_, ok := err.(ConfigFileAlreadyExistsError)
-	assert.True(t, ok, "Expected ConfigFileAlreadyExistsError")
+
+	st := v.SafeWriteConfig()
+	require.False(t, st.Ok())
 }
 
 func TestSafeWriteAsConfig(t *testing.T) {
@@ -232,37 +249,43 @@ func TestSafeWriteAsConfig(t *testing.T) {
 	fs := afero.NewMemMapFs()
 	v.SetFs(fs)
 	v.SetConfigType("yaml")
-	err := v.ReadConfig(bytes.NewBuffer(yamlExample))
-	require.NoError(t, err)
-	require.NoError(t, v.SafeWriteConfigAs("/test/c.yaml"))
-	_, err = afero.ReadFile(fs, "/test/c.yaml")
+
+	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+	require.True(t, st.Ok(), st.Error())
+
+	st = v.SafeWriteConfigAs("/test/c.yaml")
+	require.True(t, st.Ok(), st.Error())
+
+	_, err := afero.ReadFile(fs, "/test/c.yaml")
 	require.NoError(t, err)
 }
 
 func TestSafeWriteConfigAsWithExistingFile(t *testing.T) {
 	v := New()
 	fs := afero.NewMemMapFs()
-	fs.Create("/test/c.yaml")
+	_, err := fs.Create("/test/c.yaml")
+	require.NoError(t, err)
+
 	v.SetFs(fs)
-	err := v.SafeWriteConfigAs("/test/c.yaml")
-	require.Error(t, err)
-	_, ok := err.(ConfigFileAlreadyExistsError)
-	assert.True(t, ok, "Expected ConfigFileAlreadyExistsError")
+
+	st := v.SafeWriteConfigAs("/test/c.yaml")
+	require.False(t, st.Ok())
 }
 
 func TestWriteHiddenFile(t *testing.T) {
 	v := New()
 	fs := afero.NewMemMapFs()
-	fs.Create(testutil.AbsFilePath(t, "/test/.config"))
-	v.SetFs(fs)
+	_, err := fs.Create(testutil.AbsFilePath(t, "/test/.config"))
+	require.NoError(t, err)
 
+	v.SetFs(fs)
 	v.SetConfigName(".config")
 	v.SetConfigType("yaml")
 	v.AddConfigPath("/test")
 
-	err := v.ReadInConfig()
-	require.NoError(t, err)
+	st := v.ReadInConfig()
+	require.True(t, st.Ok(), st.Error())
 
-	err = v.WriteConfig()
-	require.NoError(t, err)
+	st = v.WriteConfig()
+	require.True(t, st.Ok(), st.Error())
 }

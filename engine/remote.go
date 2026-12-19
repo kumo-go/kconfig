@@ -84,7 +84,7 @@ type RemoteProvider interface {
 // AddRemoteProvider adds a remote configuration source.
 // Remote Providers are searched in the order they are added.
 // provider is a string value: "etcd", "etcd3", "consul", "firestore" or "nats" are currently supported.
-// endpoint is the url.  etcd requires http://ip:port, consul requires ip:port, nats requires nats://ip:port
+// endpoint is the url. etcd requires http://ip:port, consul requires ip:port, nats requires nats://ip:port
 // path is the path in the k/v store to retrieve configuration
 // To retrieve a config file called myapp.json from /configs/myapp.json
 // you should set path to /configs and set config name (SetConfigName()) to
@@ -115,8 +115,8 @@ func (v *Engine) AddRemoteProvider(provider, endpoint, path string) error {
 // AddSecureRemoteProvider adds a remote configuration source.
 // Secure Remote Providers are searched in the order they are added.
 // provider is a string value: "etcd", "etcd3", "consul", "firestore" or "nats" are currently supported.
-// endpoint is the url.  etcd requires http://ip:port  consul requires ip:port
-// secretkeyring is the filepath to your openpgp secret keyring.  e.g. /etc/secrets/myring.gpg
+// endpoint is the url. etcd requires http://ip:port consul requires ip:port
+// secretkeyring is the filepath to your openpgp secret keyring. e.g. /etc/secrets/myring.gpg
 // path is the path in the k/v store to retrieve configuration
 // To retrieve a config file called myapp.json from /configs/myapp.json
 // you should set path to /configs and set config name (SetConfigName()) to
@@ -164,6 +164,7 @@ func (v *Engine) ReadRemoteConfig() error {
 }
 
 func WatchRemoteConfig() error { return v.WatchRemoteConfig() }
+
 func (v *Engine) WatchRemoteConfig() error {
 	return v.watchKeyValueConfig()
 }
@@ -186,14 +187,13 @@ func (v *Engine) getKeyValueConfig() error {
 		val, err := v.getRemoteConfig(rp)
 		if err != nil {
 			v.logger.Error(fmt.Errorf("get remote config: %w", err).Error())
-
 			continue
 		}
 
 		v.kvstore = val
-
 		return nil
 	}
+
 	return RemoteConfigError("No Files Found")
 }
 
@@ -202,8 +202,13 @@ func (v *Engine) getRemoteConfig(provider RemoteProvider) (map[string]any, error
 	if err != nil {
 		return nil, err
 	}
-	err = v.unmarshalReader(reader, v.kvstore)
-	return v.kvstore, err
+
+	st := v.unmarshalReader(reader, v.kvstore)
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return v.kvstore, nil
 }
 
 // Retrieve the first found remote configuration.
@@ -214,19 +219,21 @@ func (v *Engine) watchKeyValueConfigOnChannel() error {
 
 	for _, rp := range v.remoteProviders {
 		respc, _ := RemoteConfig.WatchChannel(rp)
-		// Todo: Add quit channel
+		// *Todo: Add quit channel*
 		go func(rc <-chan *RemoteResponse) {
 			for {
 				b := <-rc
 				reader := bytes.NewReader(b.Value)
-				err := v.unmarshalReader(reader, v.kvstore)
-				if err != nil {
-					v.logger.Error(fmt.Errorf("failed to unmarshal remote config: %w", err).Error())
+				st := v.unmarshalReader(reader, v.kvstore)
+				if !st.Ok() {
+					v.logger.Error(fmt.Errorf("failed to unmarshal remote config: %w", st).Error())
 				}
 			}
 		}(respc)
+
 		return nil
 	}
+
 	return RemoteConfigError("No Files Found")
 }
 
@@ -240,12 +247,13 @@ func (v *Engine) watchKeyValueConfig() error {
 		val, err := v.watchRemoteConfig(rp)
 		if err != nil {
 			v.logger.Error(fmt.Errorf("watch remote config: %w", err).Error())
-
 			continue
 		}
+
 		v.kvstore = val
 		return nil
 	}
+
 	return RemoteConfigError("No Files Found")
 }
 
@@ -254,6 +262,11 @@ func (v *Engine) watchRemoteConfig(provider RemoteProvider) (map[string]any, err
 	if err != nil {
 		return nil, err
 	}
-	err = v.unmarshalReader(reader, v.kvstore)
-	return v.kvstore, err
+
+	st := v.unmarshalReader(reader, v.kvstore)
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return v.kvstore, nil
 }

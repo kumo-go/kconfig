@@ -2,9 +2,10 @@ package engine
 
 import (
 	"bytes"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func TestDefault(t *testing.T) {
@@ -16,9 +17,9 @@ func TestDefault(t *testing.T) {
 	assert.Equal(t, "slacks", v.Get("clothing.jacket"))
 
 	v.SetConfigType("yaml")
-	err := v.ReadConfig(bytes.NewBuffer(yamlExample))
+	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+	require.True(t, st.Ok(), st.Error())
 
-	require.NoError(t, err)
 	assert.Equal(t, "leather", v.Get("clothing.jacket"))
 }
 
@@ -49,7 +50,8 @@ func TestAliasInConfigFile(t *testing.T) {
 
 	v.SetConfigType("yaml")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(yamlExample)), "Error reading YAML data")
+	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading YAML data")
 
 	v.RegisterAlias("beard", "hasbeard")
 	assert.Equal(t, true, v.Get("hasbeard"))
@@ -91,8 +93,8 @@ func TestUnmarshalingWithAliases(t *testing.T) {
 	}
 
 	var C config
-	err := v.Unmarshal(&C)
-	require.NoError(t, err, "unable to decode into struct")
+	st := v.Unmarshal(&C)
+	require.True(t, st.Ok(), st.Error(), "unable to decode into struct")
 
 	assert.Equal(t, &config{ID: 1, FirstName: "Steve", Surname: "Owen"}, &C)
 }

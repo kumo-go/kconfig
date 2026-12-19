@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	"github.com/kumo-go/kconfig/internal/testutil"
@@ -30,9 +29,9 @@ func TestGetConfigFile(t *testing.T) {
 		v.AddConfigPath("/etc/viper")
 		v.SetConfigFile(testutil.AbsFilePath(t, "/etc/viper/config.yaml"))
 
-		filename, err := v.getConfigFile()
+		filename, st := v.getConfigFile()
 		assert.Equal(t, testutil.AbsFilePath(t, "/etc/viper/config.yaml"), filename)
-		assert.NoError(t, err)
+		assert.True(t, st.Ok())
 	})
 
 	t.Run("find file", func(t *testing.T) {
@@ -49,9 +48,9 @@ func TestGetConfigFile(t *testing.T) {
 		v.SetFs(fs)
 		v.AddConfigPath("/etc/viper")
 
-		filename, err := v.getConfigFile()
+		filename, st := v.getConfigFile()
 		assert.Equal(t, testutil.AbsFilePath(t, "/etc/viper/config.yaml"), filename)
-		assert.NoError(t, err)
+		assert.True(t, st.Ok())
 	})
 
 	t.Run("find files only", func(t *testing.T) {
@@ -69,9 +68,9 @@ func TestGetConfigFile(t *testing.T) {
 		v.AddConfigPath("/etc")
 		v.AddConfigPath("/etc/config")
 
-		filename, err := v.getConfigFile()
+		filename, st := v.getConfigFile()
 		assert.Equal(t, testutil.AbsFilePath(t, "/etc/config/config.yaml"), filename)
-		assert.NoError(t, err)
+		assert.True(t, st.Ok())
 	})
 
 	t.Run("precedence", func(t *testing.T) {
@@ -102,9 +101,9 @@ func TestGetConfigFile(t *testing.T) {
 		v.AddConfigPath("/etc/viper")
 		v.AddConfigPath("/var/viper")
 
-		filename, err := v.getConfigFile()
+		filename, st := v.getConfigFile()
 		assert.Equal(t, testutil.AbsFilePath(t, "/var/viper/config.yaml"), filename)
-		assert.NoError(t, err)
+		assert.True(t, st.Ok())
 	})
 
 	t.Run("without extension", func(t *testing.T) {
@@ -123,9 +122,9 @@ func TestGetConfigFile(t *testing.T) {
 		v.SetConfigName(".dotfilenoext")
 		v.SetConfigType("yaml")
 
-		filename, err := v.getConfigFile()
+		filename, st := v.getConfigFile()
 		assert.Equal(t, testutil.AbsFilePath(t, "/etc/viper/.dotfilenoext"), filename)
-		assert.NoError(t, err)
+		assert.True(t, st.Ok())
 	})
 
 	t.Run("without extension and config type", func(t *testing.T) {
@@ -143,9 +142,9 @@ func TestGetConfigFile(t *testing.T) {
 		v.AddConfigPath("/etc/viper")
 		v.SetConfigName(".dotfilenoext")
 
-		_, err = v.getConfigFile()
+		_, st := v.getConfigFile()
 
-		assert.Error(t, err)
+		assert.False(t, st.Ok())
 	})
 
 	t.Run("experimental finder", func(t *testing.T) {
@@ -160,12 +159,11 @@ func TestGetConfigFile(t *testing.T) {
 		v := NewWithOptions(ExperimentalFinder())
 
 		v.SetFs(fs)
-
 		v.AddConfigPath("/etc/viper")
 
-		filename, err := v.getConfigFile()
+		filename, st := v.getConfigFile()
 		assert.Equal(t, testutil.AbsFilePath(t, "/etc/viper/config.yaml"), testutil.AbsFilePath(t, filename))
-		assert.NoError(t, err)
+		assert.True(t, st.Ok())
 	})
 
 	t.Run("finder", func(t *testing.T) {
@@ -183,16 +181,15 @@ func TestGetConfigFile(t *testing.T) {
 			Type:  locafero.FileTypeFile,
 		}
 
-		v := NewWithOptions(WithFinder(finder))
+		v := NewWithOptions(WithFinder(locaferoFinderStatusAdapter{finder: finder}))
 
 		v.SetFs(fs)
-
 		v.AddConfigPath("/etc/something_else")
 		v.SetConfigName("not-config")
 
-		filename, err := v.getConfigFile()
+		filename, st := v.getConfigFile()
 		assert.Equal(t, testutil.AbsFilePath(t, "/etc/viper/config.yaml"), testutil.AbsFilePath(t, filename))
-		assert.NoError(t, err)
+		assert.True(t, st.Ok())
 	})
 }
 
@@ -216,8 +213,8 @@ func TestReadInConfig(t *testing.T) {
 		v.SetFs(fs)
 		v.SetConfigFile(testutil.AbsFilePath(t, "/etc/viper/config.yaml"))
 
-		err = v.ReadInConfig()
-		require.NoError(t, err)
+		st := v.ReadInConfig()
+		require.True(t, st.Ok())
 
 		assert.Equal(t, "value", v.Get("key"))
 	})
@@ -241,8 +238,8 @@ func TestReadInConfig(t *testing.T) {
 		v.SetFs(fs)
 		v.AddConfigPath("/etc/viper")
 
-		err = v.ReadInConfig()
-		require.NoError(t, err)
+		st := v.ReadInConfig()
+		require.True(t, st.Ok())
 
 		assert.Equal(t, "value", v.Get("key"))
 	})
@@ -266,8 +263,8 @@ func TestReadInConfig(t *testing.T) {
 		v.SetFs(fs)
 		v.AddConfigPath("/etc/viper")
 
-		err = v.ReadInConfig()
-		require.NoError(t, err)
+		st := v.ReadInConfig()
+		require.True(t, st.Ok())
 
 		assert.Equal(t, "value", v.Get("key"))
 	})
@@ -292,15 +289,14 @@ func TestReadInConfig(t *testing.T) {
 			Type:  locafero.FileTypeFile,
 		}
 
-		v := NewWithOptions(WithFinder(finder))
+		v := NewWithOptions(WithFinder(locaferoFinderStatusAdapter{finder: finder}))
 
 		v.SetFs(fs)
-
 		v.AddConfigPath("/etc/something_else")
 		v.SetConfigName("not-config")
 
-		err = v.ReadInConfig()
-		require.NoError(t, err)
+		st := v.ReadInConfig()
+		require.True(t, st.Ok())
 
 		assert.Equal(t, "value", v.Get("key"))
 	})
@@ -310,8 +306,8 @@ func TestReadConfig(t *testing.T) {
 	t.Run("ok", func(t *testing.T) {
 		v := New()
 		v.SetConfigType("yaml")
-		err := v.ReadConfig(bytes.NewBuffer(yamlExample))
-		require.NoError(t, err)
+		st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+		require.True(t, st.Ok())
 		t.Log(v.AllKeys())
 
 		assert.True(t, v.InConfig("name"))
@@ -326,16 +322,16 @@ func TestReadConfig(t *testing.T) {
 
 	t.Run("missing config type", func(t *testing.T) {
 		v := New()
-		err := v.ReadConfig(bytes.NewBuffer(yamlExample))
-		require.Error(t, err)
+		st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+		require.False(t, st.Ok())
 	})
 }
 
 func TestReadConfigWithSetConfigFile(t *testing.T) {
 	v := New()
 	v.SetConfigFile("config.yaml")
-	err := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleSrc))
-	require.NoError(t, err)
+	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleSrc))
+	require.True(t, st.Ok())
 	assert.Equal(t, 45000, mustGetInt(t, v, "hello.pop"))
 }
 
@@ -354,8 +350,8 @@ func TestDirsSearch(t *testing.T) {
 		}
 	}
 
-	err = v.ReadInConfig()
-	require.NoError(t, err)
+	st := v.ReadInConfig()
+	require.True(t, st.Ok())
 
 	assert.Equal(t, `value is `+filepath.Base(v.configPaths[0]), mustGetString(t, v, `key`))
 }
@@ -370,8 +366,8 @@ func TestWrongDirsSearchNotFound(t *testing.T) {
 	v.AddConfigPath(`whattayoutalkingbout`)
 	v.AddConfigPath(`thispathaintthere`)
 
-	err := v.ReadInConfig()
-	assert.IsType(t, ConfigFileNotFoundError{"", ""}, err)
+	st := v.ReadInConfig()
+	assert.False(t, st.Ok())
 
 	assert.Equal(t, `default`, mustGetString(t, v, `key`))
 }
@@ -386,8 +382,8 @@ func TestWrongDirsSearchNotFoundForMerge(t *testing.T) {
 	v.AddConfigPath(`whattayoutalkingbout`)
 	v.AddConfigPath(`thispathaintthere`)
 
-	err := v.MergeInConfig()
-	assert.Equal(t, reflect.TypeOf(ConfigFileNotFoundError{"", ""}), reflect.TypeOf(err))
+	st := v.MergeInConfig()
+	assert.False(t, st.Ok())
 
 	assert.Equal(t, `default`, mustGetString(t, v, `key`))
 }
@@ -396,7 +392,7 @@ func TestSetConfigNameClearsFileCache(t *testing.T) {
 	v := New()
 	v.SetConfigFile("/tmp/config.yaml")
 	v.SetConfigName("default")
-	f, err := v.getConfigFile()
-	require.Error(t, err, "config file cache should have been cleared")
+	f, st := v.getConfigFile()
+	assert.False(t, st.Ok(), "config file cache should have been cleared")
 	assert.Empty(t, f)
 }

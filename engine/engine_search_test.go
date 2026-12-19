@@ -2,10 +2,11 @@ package engine
 
 import (
 	"bytes"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFindsNestedKeys(t *testing.T) {
@@ -105,10 +106,12 @@ func TestDotParameter(t *testing.T) {
 
 	v.SetConfigType("json")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading YAML data")
+	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading YAML data")
 
 	r := bytes.NewReader([]byte(`{ "batters.batter": [ { "type": "Small" } ] }`))
-	v.unmarshalReader(r, v.config)
+	st = v.unmarshalReader(r, v.config)
+	require.True(t, st.Ok(), st.Error())
 
 	actual := v.Get("batters.batter")
 	expected := []any{map[string]any{"type": "Small"}}

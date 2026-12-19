@@ -7,24 +7,44 @@ package engine
 
 import (
 	"fmt"
+
+	"github.com/kumo-go/status"
 )
 
-// Error returns the formatted configuration error.
-func (e ConfigMarshalError) Error() string {
-	return fmt.Sprintf("While marshaling config: %s", e.err.Error())
+// ConfigMarshalError returns an INTERNAL status for a configuration marshal failure.
+func ConfigMarshalError(cause error) status.Status {
+	return status.InternalWrap(
+		fmt.Sprintf("While marshaling config: %s", cause),
+		cause,
+	)
 }
 
-// Error returns the formatted configuration error.
-func (str UnsupportedConfigError) Error() string {
-	return fmt.Sprintf("Unsupported Config Type %q", string(str))
+// UnsupportedConfigError returns an UNIMPLEMENTED status for an unsupported configuration type.
+func UnsupportedConfigError(configType string) status.Status {
+	return status.UnimplementedErrorf("Unsupported Config Type %q", configType)
 }
 
-// Error returns the formatted configuration error.
-func (fnfe ConfigFileNotFoundError) Error() string {
-	return fmt.Sprintf("Config File %q Not Found in %q", fnfe.name, fnfe.locations)
+// ConfigFileNotFoundError returns a NOT_FOUND status for a missing configuration file.
+func ConfigFileNotFoundError(name, locations string) status.Status {
+	return status.NotFoundErrorf(
+		"Config File %q Not Found in %q",
+		name,
+		locations,
+	)
 }
 
-// Error returns the formatted error when configuration already exists.
-func (faee ConfigFileAlreadyExistsError) Error() string {
-	return fmt.Sprintf("Config File %q Already Exists", string(faee))
+// ConfigFileAlreadyExistsError returns an ALREADY_EXISTS status.
+func ConfigFileAlreadyExistsError(filename string) status.Status {
+	return status.AlreadyExistsErrorf(
+		"Config File %q Already Exists",
+		filename,
+	)
+}
+
+// ConfigParseError returns an INVALID_ARGUMENT status for a configuration parse failure.
+func ConfigParseError(cause error) status.Status {
+	return status.InvalidArgumentWrap(
+		fmt.Sprintf("While parsing config: %s", cause),
+		cause,
+	)
 }

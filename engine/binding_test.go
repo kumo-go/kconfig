@@ -29,11 +29,11 @@ func TestBindPFlags(t *testing.T) {
 		testValues[name] = flagSet.String(name, "", "test")
 	}
 
-	err := v.BindPFlags(flagSet)
-	require.NoError(t, err, "error binding flag set")
+	st := v.BindPFlags(flagSet)
+	require.True(t, st.Ok(), st.Error(), "error binding flag set")
 
 	flagSet.VisitAll(func(flag *pflag.Flag) {
-		flag.Value.Set(mutatedTestValues[flag.Name])
+		_ = flag.Value.Set(mutatedTestValues[flag.Name])
 		flag.Changed = true
 	})
 
@@ -63,19 +63,20 @@ func TestBindPFlagsStringSlice(t *testing.T) {
 
 		for _, changed := range []bool{true, false} {
 			flagSet.VisitAll(func(f *pflag.Flag) {
-				f.Value.Set(testValue.Value)
+				_ = f.Value.Set(testValue.Value)
 				f.Changed = changed
 			})
 
-			err := v.BindPFlags(flagSet)
-			require.NoError(t, err, "error binding flag set")
+			st := v.BindPFlags(flagSet)
+			require.True(t, st.Ok(), st.Error(), "error binding flag set")
 
 			type TestStr struct {
 				StringSlice []string
 			}
 			val := &TestStr{}
-			err = v.Unmarshal(val)
-			require.NoError(t, err, "cannot unmarshal")
+			st = v.Unmarshal(val)
+			require.True(t, st.Ok(), st.Error(), "cannot unmarshal")
+
 			if changed {
 				assert.Equal(t, testValue.Expected, val.StringSlice)
 				assert.Equal(t, testValue.Expected, v.Get("stringslice"))
@@ -107,19 +108,20 @@ func TestBindPFlagsStringArray(t *testing.T) {
 
 		for _, changed := range []bool{true, false} {
 			flagSet.VisitAll(func(f *pflag.Flag) {
-				f.Value.Set(testValue.Value)
+				_ = f.Value.Set(testValue.Value)
 				f.Changed = changed
 			})
 
-			err := v.BindPFlags(flagSet)
-			require.NoError(t, err, "error binding flag set")
+			st := v.BindPFlags(flagSet)
+			require.True(t, st.Ok(), st.Error(), "error binding flag set")
 
 			type TestStr struct {
 				StringArray []string
 			}
 			val := &TestStr{}
-			err = v.Unmarshal(val)
-			require.NoError(t, err, "cannot unmarshal")
+			st = v.Unmarshal(val)
+			require.True(t, st.Ok(), st.Error(), "cannot unmarshal")
+
 			if changed {
 				assert.Equal(t, testValue.Expected, val.StringArray)
 				assert.Equal(t, testValue.Expected, v.Get("stringarray"))
@@ -138,18 +140,19 @@ func TestBindPFlagsSlices(t *testing.T) {
 	set.UintSlice("uintslice", []uint{}, "")
 
 	v := New()
-	v.BindPFlags(set)
+	st := v.BindPFlags(set)
+	require.True(t, st.Ok(), st.Error())
 
-	set.Set("intslice", "1,2")
+	_ = set.Set("intslice", "1,2")
 	assert.Equal(t, []int{1, 2}, v.Get("intslice"))
 
-	set.Set("boolslice", "true,false")
+	_ = set.Set("boolslice", "true,false")
 	assert.Equal(t, []bool{true, false}, v.Get("boolslice"))
 
-	set.Set("float64slice", "1.1,2.2")
+	_ = set.Set("float64slice", "1.1,2.2")
 	assert.Equal(t, []float64{1.1, 2.2}, v.Get("float64slice"))
 
-	set.Set("uintslice", "1,2")
+	_ = set.Set("uintslice", "1,2")
 	assert.Equal(t, []uint{1, 2}, v.Get("uintslice"))
 }
 
@@ -160,7 +163,8 @@ func TestSliceFlagsReturnCorrectType(t *testing.T) {
 	flagSet.DurationSlice("duration", []time.Duration{5 * time.Second}, "")
 
 	v := New()
-	v.BindPFlags(flagSet)
+	st := v.BindPFlags(flagSet)
+	require.True(t, st.Ok(), st.Error())
 
 	all := v.AllSettings()
 
@@ -189,19 +193,20 @@ func TestBindPFlagsIntSlice(t *testing.T) {
 
 		for _, changed := range []bool{true, false} {
 			flagSet.VisitAll(func(f *pflag.Flag) {
-				f.Value.Set(testValue.Value)
+				_ = f.Value.Set(testValue.Value)
 				f.Changed = changed
 			})
 
-			err := v.BindPFlags(flagSet)
-			require.NoError(t, err, "error binding flag set")
+			st := v.BindPFlags(flagSet)
+			require.True(t, st.Ok(), st.Error(), "error binding flag set")
 
 			type TestInt struct {
 				IntSlice []int
 			}
 			val := &TestInt{}
-			err = v.Unmarshal(val)
-			require.NoError(t, err, "cannot unmarshal")
+			st = v.Unmarshal(val)
+			require.True(t, st.Ok(), st.Error(), "cannot unmarshal")
+
 			if changed {
 				assert.Equal(t, testValue.Expected, val.IntSlice)
 				assert.Equal(t, testValue.Expected, v.Get("intslice"))
@@ -223,11 +228,12 @@ func TestBindPFlag(t *testing.T) {
 		Changed: false,
 	}
 
-	v.BindPFlag("testvalue", flag)
+	st := v.BindPFlag("testvalue", flag)
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, testString, v.Get("testvalue"))
 
-	flag.Value.Set("testing_mutate")
+	_ = flag.Value.Set("testing_mutate")
 	flag.Changed = true
 
 	assert.Equal(t, "testing_mutate", v.Get("testvalue"))
@@ -235,8 +241,8 @@ func TestBindPFlag(t *testing.T) {
 
 func TestBindPFlagDetectNilFlag(t *testing.T) {
 	v := New()
-	result := v.BindPFlag("testvalue", nil)
-	assert.Error(t, result)
+	st := v.BindPFlag("testvalue", nil)
+	assert.False(t, st.Ok())
 }
 
 func TestBindPFlagStringToString(t *testing.T) {
@@ -261,19 +267,20 @@ func TestBindPFlagStringToString(t *testing.T) {
 
 		for _, changed := range []bool{true, false} {
 			flagSet.VisitAll(func(f *pflag.Flag) {
-				f.Value.Set(testValue.Value)
+				_ = f.Value.Set(testValue.Value)
 				f.Changed = changed
 			})
 
-			err := v.BindPFlags(flagSet)
-			require.NoError(t, err, "error binding flag set")
+			st := v.BindPFlags(flagSet)
+			require.True(t, st.Ok(), st.Error(), "error binding flag set")
 
 			type TestMap struct {
 				StringToString map[string]string
 			}
 			val := &TestMap{}
-			err = v.Unmarshal(val)
-			require.NoError(t, err, "cannot unmarshal")
+			st = v.Unmarshal(val)
+			require.True(t, st.Ok(), st.Error(), "cannot unmarshal")
+
 			if changed {
 				assert.Equal(t, testValue.Expected, val.StringToString)
 			} else {
@@ -305,19 +312,20 @@ func TestBindPFlagStringToInt(t *testing.T) {
 
 		for _, changed := range []bool{true, false} {
 			flagSet.VisitAll(func(f *pflag.Flag) {
-				f.Value.Set(testValue.Value)
+				_ = f.Value.Set(testValue.Value)
 				f.Changed = changed
 			})
 
-			err := v.BindPFlags(flagSet)
-			require.NoError(t, err, "error binding flag set")
+			st := v.BindPFlags(flagSet)
+			require.True(t, st.Ok(), st.Error(), "error binding flag set")
 
 			type TestMap struct {
 				StringToInt map[string]int
 			}
 			val := &TestMap{}
-			err = v.Unmarshal(val)
-			require.NoError(t, err, "cannot unmarshal")
+			st = v.Unmarshal(val)
+			require.True(t, st.Ok(), st.Error(), "cannot unmarshal")
+
 			if changed {
 				assert.Equal(t, testValue.Expected, val.StringToInt)
 			} else {
@@ -332,7 +340,8 @@ func TestBoundCaseSensitivity(t *testing.T) {
 	initConfigs(v)
 	assert.Equal(t, "brown", v.Get("eyes"))
 
-	v.BindEnv("eYEs", "TURTLE_EYES")
+	st := v.BindEnv("eYEs", "TURTLE_EYES")
+	require.True(t, st.Ok(), st.Error())
 
 	t.Setenv("TURTLE_EYES", "blue")
 
@@ -347,7 +356,9 @@ func TestBoundCaseSensitivity(t *testing.T) {
 		Changed: true,
 	}
 
-	v.BindPFlag("eYEs", flag)
+	st = v.BindPFlag("eYEs", flag)
+	require.True(t, st.Ok(), st.Error())
+
 	assert.Equal(t, "green", v.Get("eyes"))
 }
 
@@ -362,10 +373,11 @@ func TestFlagShadow(t *testing.T) {
 		flag.Changed = true
 	})
 
-	v.BindPFlags(flags)
+	st := v.BindPFlags(flags)
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, "shadowed", mustGetString(t, v, "foo.bar1"))
 
-	_, st := v.GetString("foo.bar1.bar2")
+	_, st = v.GetString("foo.bar1.bar2")
 	assert.False(t, st.Ok())
 }

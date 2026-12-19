@@ -2,16 +2,18 @@ package engine
 
 import (
 	"bytes"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"testing"
 )
 
 func TestYML(t *testing.T) {
 	v := New()
 	v.SetConfigType("yaml")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(yamlExample)), "Error reading YAML data")
+	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading YAML data")
 
 	assert.Equal(t, "steve", v.Get("name"))
 }
@@ -21,7 +23,8 @@ func TestJSON(t *testing.T) {
 
 	v.SetConfigType("json")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading JSON data")
+	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading JSON data")
 
 	assert.Equal(t, "0001", v.Get("id"))
 }
@@ -30,7 +33,8 @@ func TestTOML(t *testing.T) {
 	v := New()
 	v.SetConfigType("toml")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(tomlExample)), "Error reading toml data")
+	st := v.ReadConfig(bytes.NewBuffer(tomlExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading toml data")
 
 	assert.Equal(t, "TOML Example", v.Get("title"))
 }
@@ -39,7 +43,8 @@ func TestDotEnv(t *testing.T) {
 	v := New()
 	v.SetConfigType("env")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(dotenvExample)), "Error reading env data")
+	st := v.ReadConfig(bytes.NewBuffer(dotenvExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading env data")
 
 	assert.Equal(t, "DotEnv Example", v.Get("title_dotenv"))
 }

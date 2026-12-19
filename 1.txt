@@ -1,17 +1,343 @@
-# github.com/kumo-go/kconfig/engine
-engine/getter.go:114:44: too many return values
-	have (string, status.Status)
-	want (string)
-engine/getter.go:116:18: method Engine.GetString already declared at engine/get_status.go:37:18
-engine/getter.go:121:40: too many return values
-	have (bool, status.Status)
-	want (bool)
-engine/getter.go:123:18: method Engine.GetBool already declared at engine/get_status.go:54:18
-engine/getter.go:128:38: too many return values
-	have (int, status.Status)
-	want (int)
-engine/getter.go:130:18: method Engine.GetInt already declared at engine/get_status.go:71:18
-engine/getter.go:184:46: too many return values
-	have (float64, status.Status)
-	want (float64)
-engine/getter.go:186:18: method Engine.GetFloat64 already declared at engine/get_status.go:88:18
+./config_helper_test.go:51:	value, st := cloned.GetString("name")
+./config_helper_test.go:60:	value, st = helper.Config.GetString("name")
+./config_helper_test.go:69:	port, st := cloned.GetInt("port")
+./config_helper_test.go:103:				return helper.Config.GetBool("bool")
+./config_helper_test.go:113:				return helper.Config.GetInt("int")
+./config_helper_test.go:123:				return helper.Config.GetFloat("float")
+./config_helper_test.go:133:				return helper.Config.GetString("string")
+./config_helper_test.go:191:				return helper.Config.GetBool("bool")
+./config_helper_test.go:205:				return helper.Config.GetInt("int")
+./config_helper_test.go:219:				return helper.Config.GetFloat("float")
+./config_helper_test.go:233:				return helper.Config.GetString("string")
+./config_helper_test.go:428:				return helper.Config.GetBool("bool")
+./config_helper_test.go:439:				return helper.Config.GetInt("int")
+./config_helper_test.go:450:				return helper.Config.GetFloat("float")
+./config_helper_test.go:461:				return helper.Config.GetString("string")
+./config_helper_test.go:511:				return helper.Config.GetBool("bool")
+./config_helper_test.go:521:				return helper.Config.GetInt("int")
+./config_helper_test.go:531:				return helper.Config.GetFloat("float")
+./config_helper_test.go:541:				return helper.Config.GetString("string")
+./engine/watch.go:70:						st := v.ReadInConfig()
+./engine/getter.go:115:func GetString(key string) (string, status.Status) { return v.GetString(key) }
+./engine/getter.go:118:func GetBool(key string) (bool, status.Status) { return v.GetBool(key) }
+./engine/getter.go:121:func GetInt(key string) (int, status.Status) { return v.GetInt(key) }
+./engine/getter.go:173:func GetFloat64(key string) (float64, status.Status) { return v.GetFloat64(key) }
+./engine/engine_write_test.go:79:			st := v.ReadConfig(bytes.NewBuffer(tc.input))
+./engine/engine_write_test.go:83:			st = v.WriteConfigAs(tc.fileName)
+./engine/engine_write_test.go:122:			st := v.ReadConfig(bytes.NewBuffer(tc.input))
+./engine/engine_write_test.go:125:			st = v.WriteConfigAs(tc.fileName)
+./engine/engine_write_test.go:134:			st = v2.ReadInConfig()
+./engine/engine_write_test.go:173:			st := v.ReadConfig(bytes.NewBuffer(tc.input))
+./engine/engine_write_test.go:176:			st = v.WriteConfigAs(tc.fileName)
+./engine/engine_write_test.go:185:			st = v2.ReadInConfig()
+./engine/engine_write_test.go:209:	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+./engine/engine_write_test.go:212:	st = v.SafeWriteConfig()
+./engine/engine_write_test.go:227:	st := v.SafeWriteConfig()
+./engine/engine_write_test.go:243:	st := v.SafeWriteConfig()
+./engine/engine_write_test.go:253:	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+./engine/engine_write_test.go:256:	st = v.SafeWriteConfigAs("/test/c.yaml")
+./engine/engine_write_test.go:271:	st := v.SafeWriteConfigAs("/test/c.yaml")
+./engine/engine_write_test.go:286:	st := v.ReadInConfig()
+./engine/engine_write_test.go:289:	st = v.WriteConfig()
+./engine/engine_format_test.go:15:	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+./engine/engine_format_test.go:26:	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+./engine/engine_format_test.go:36:	st := v.ReadConfig(bytes.NewBuffer(tomlExample))
+./engine/engine_format_test.go:46:	st := v.ReadConfig(bytes.NewBuffer(dotenvExample))
+./engine/binding.go:18:func BindPFlags(flags *pflag.FlagSet) status.Status {
+./engine/binding.go:19:	return v.BindPFlags(flags)
+./engine/binding.go:22:func (v *Engine) BindPFlags(flags *pflag.FlagSet) status.Status {
+./engine/binding.go:23:	return v.BindFlagValues(pflagValueSet{flags})
+./engine/binding.go:30://	Engine.BindPFlag("port", serverCmd.Flags().Lookup("port"))
+./engine/binding.go:31:func BindPFlag(key string, flag *pflag.Flag) status.Status {
+./engine/binding.go:32:	return v.BindPFlag(key, flag)
+./engine/binding.go:35:func (v *Engine) BindPFlag(key string, flag *pflag.Flag) status.Status {
+./engine/binding.go:39:	return v.BindFlagValue(key, pflagValue{flag})
+./engine/binding.go:44:func BindFlagValues(flags FlagValueSet) status.Status {
+./engine/binding.go:45:	return v.BindFlagValues(flags)
+./engine/binding.go:48:func (v *Engine) BindFlagValues(flags FlagValueSet) status.Status {
+./engine/binding.go:59:		result = v.BindFlagValue(flag.Name(), flag)
+./engine/binding.go:66:func BindFlagValue(key string, flag FlagValue) status.Status {
+./engine/binding.go:67:	return v.BindFlagValue(key, flag)
+./engine/binding.go:70:func (v *Engine) BindFlagValue(key string, flag FlagValue) status.Status {
+./engine/binding.go:84:func BindEnv(input ...string) status.Status {
+./engine/binding.go:85:	return v.BindEnv(input...)
+./engine/binding.go:88:func (v *Engine) BindEnv(input ...string) status.Status {
+./engine/binding.go:112:	if st := v.BindEnv(input...); !st.Ok() {
+./engine/engine_merge_test.go:15:	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+./engine/engine_merge_test.go:35:	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
+./engine/engine_merge_test.go:47:	_, st = v.GetString("fu")
+./engine/engine_merge_test.go:50:	st = v.MergeConfig(bytes.NewBuffer(yamlMergeExampleSrc))
+./engine/engine_merge_test.go:65:	st := v.MergeConfig(bytes.NewBuffer(yamlMergeExampleSrc))
+./engine/engine_merge_test.go:73:	st := v.ReadConfig(bytes.NewBuffer(jsonMergeExampleTgt))
+./engine/engine_merge_test.go:76:	st = v.MergeConfig(bytes.NewBuffer(jsonMergeExampleSrc))
+./engine/engine_merge_test.go:86:	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
+./engine/engine_merge_test.go:91:	_, st = v.GetString("fu")
+./engine/engine_merge_test.go:94:	st = v.ReadConfig(bytes.NewBuffer(yamlMergeExampleSrc))
+./engine/engine_merge_test.go:107:	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
+./engine/engine_merge_test.go:128:	st = v.MergeConfigMap(update)
+./engine/transfer.go:24:func UnmarshalKey(key string, rawVal any, opts ...DecoderConfigOption) status.Status {
+./engine/transfer.go:25:	return v.UnmarshalKey(key, rawVal, opts...)
+./engine/transfer.go:28:func (v *Engine) UnmarshalKey(key string, rawVal any, opts ...DecoderConfigOption) status.Status {
+./engine/transfer.go:34:func Unmarshal(rawVal any, opts ...DecoderConfigOption) status.Status {
+./engine/transfer.go:35:	return v.Unmarshal(rawVal, opts...)
+./engine/transfer.go:38:func (v *Engine) Unmarshal(rawVal any, opts ...DecoderConfigOption) status.Status {
+./engine/transfer.go:139:func UnmarshalExact(rawVal any, opts ...DecoderConfigOption) status.Status {
+./engine/transfer.go:140:	return v.UnmarshalExact(rawVal, opts...)
+./engine/transfer.go:143:func (v *Engine) UnmarshalExact(rawVal any, opts ...DecoderConfigOption) status.Status {
+./engine/transfer.go:165:func ReadInConfig() status.Status { return v.ReadInConfig() }
+./engine/transfer.go:167:func (v *Engine) ReadInConfig() status.Status {
+./engine/transfer.go:197:func MergeInConfig() status.Status { return v.MergeInConfig() }
+./engine/transfer.go:199:func (v *Engine) MergeInConfig() status.Status {
+./engine/transfer.go:216:	return v.MergeConfig(bytes.NewReader(file))
+./engine/transfer.go:221:func ReadConfig(in io.Reader) status.Status { return v.ReadConfig(in) }
+./engine/transfer.go:223:func (v *Engine) ReadConfig(in io.Reader) status.Status {
+./engine/transfer.go:237:func MergeConfig(in io.Reader) status.Status { return v.MergeConfig(in) }
+./engine/transfer.go:239:func (v *Engine) MergeConfig(in io.Reader) status.Status {
+./engine/transfer.go:246:	return v.MergeConfigMap(config)
+./engine/transfer.go:251:func MergeConfigMap(cfg map[string]any) status.Status { return v.MergeConfigMap(cfg) }
+./engine/transfer.go:253:func (v *Engine) MergeConfigMap(cfg map[string]any) status.Status {
+./engine/transfer.go:265:func WriteConfig() status.Status { return v.WriteConfig() }
+./engine/transfer.go:267:func (v *Engine) WriteConfig() status.Status {
+./engine/transfer.go:277:func SafeWriteConfig() status.Status { return v.SafeWriteConfig() }
+./engine/transfer.go:279:func (v *Engine) SafeWriteConfig() status.Status {
+./engine/transfer.go:287:	return v.SafeWriteConfigAs(filepath.Join(v.configPaths[0], v.configName+"."+v.configType))
+./engine/transfer.go:291:func WriteConfigAs(filename string) status.Status { return v.WriteConfigAs(filename) }
+./engine/transfer.go:293:func (v *Engine) WriteConfigAs(filename string) status.Status {
+./engine/transfer.go:298:func WriteConfigTo(w io.Writer) status.Status { return v.WriteConfigTo(w) }
+./engine/transfer.go:300:func (v *Engine) WriteConfigTo(w io.Writer) status.Status {
+./engine/transfer.go:311:func SafeWriteConfigAs(filename string) status.Status { return v.SafeWriteConfigAs(filename) }
+./engine/transfer.go:313:func (v *Engine) SafeWriteConfigAs(filename string) status.Status {
+./engine/engine_test_helpers_test.go:234:	st := v.ReadInConfig()
+./engine/engine_test_helpers_test.go:258:	st := v.ReadInConfig()
+./engine/engine_binding_test.go:32:	st := v.BindPFlags(flagSet)
+./engine/engine_binding_test.go:70:			st := v.BindPFlags(flagSet)
+./engine/engine_binding_test.go:77:			st = v.Unmarshal(val)
+./engine/engine_binding_test.go:115:			st := v.BindPFlags(flagSet)
+./engine/engine_binding_test.go:122:			st = v.Unmarshal(val)
+./engine/engine_binding_test.go:143:	st := v.BindPFlags(set)
+./engine/engine_binding_test.go:166:	st := v.BindPFlags(flagSet)
+./engine/engine_binding_test.go:200:			st := v.BindPFlags(flagSet)
+./engine/engine_binding_test.go:207:			st = v.Unmarshal(val)
+./engine/engine_binding_test.go:231:	st := v.BindPFlag("testvalue", flag)
+./engine/engine_binding_test.go:244:	st := v.BindPFlag("testvalue", nil)
+./engine/engine_binding_test.go:274:			st := v.BindPFlags(flagSet)
+./engine/engine_binding_test.go:281:			st = v.Unmarshal(val)
+./engine/engine_binding_test.go:319:			st := v.BindPFlags(flagSet)
+./engine/engine_binding_test.go:326:			st = v.Unmarshal(val)
+./engine/engine_binding_test.go:343:	st := v.BindEnv("eYEs", "TURTLE_EYES")
+./engine/engine_binding_test.go:359:	st = v.BindPFlag("eYEs", flag)
+./engine/engine_binding_test.go:376:	st := v.BindPFlags(flags)
+./engine/engine_binding_test.go:381:	_, st = v.GetString("foo.bar1.bar2")
+./engine/engine_keys_test.go:88:	require.True(t, v.BindEnv("id").Ok())
+./engine/engine_keys_test.go:89:	require.True(t, v.BindEnv("foo.bar").Ok())
+./engine/engine_keys_test.go:102:	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+./engine/engine_keys_test.go:117:	require.True(t, v.BindEnv("eyes").Ok())
+./engine/engine_keys_test.go:118:	require.True(t, v.BindEnv("foo").Ok())
+./engine/engine_keys_test.go:119:	require.True(t, v.BindEnv("clothing.hat").Ok())
+./engine/engine_keys_test.go:120:	require.True(t, v.BindEnv("clothing.hats").Ok())
+./engine/engine_keys_test.go:135:	require.True(t, v.BindPFlag("foobaz", foobaz).Ok())
+./engine/engine_keys_test.go:136:	require.True(t, v.BindPFlag("barbaz", barbaz).Ok())
+./engine/engine_keys_test.go:148:	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+./engine/engine_keys_test.go:223:	st = v.Unmarshal(&actual)
+./engine/engine_keys_test.go:245:	_, st = v.GetString("tv.0.seasons.2.first_released")
+./engine/engine_env_test.go:16:	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+./engine/engine_env_test.go:19:	require.True(t, v.BindEnv("id").Ok())
+./engine/engine_env_test.go:20:	require.True(t, v.BindEnv("f", "FOOD", "OLD_FOOD").Ok())
+./engine/engine_env_test.go:40:	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+./engine/engine_env_test.go:43:	require.True(t, v.BindEnv("f", "FOOD", "OLD_FOOD").Ok())
+./engine/engine_env_test.go:54:	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+./engine/engine_env_test.go:57:	require.True(t, v.BindEnv("type").Ok())
+./engine/engine_env_test.go:58:	require.True(t, v.BindEnv("name").Ok())
+./engine/engine_env_test.go:70:	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+./engine/engine_env_test.go:75:	require.True(t, v.BindEnv("type").Ok())
+./engine/engine_env_test.go:76:	require.True(t, v.BindEnv("name").Ok())
+./engine/engine_env_test.go:88:	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+./engine/engine_env_test.go:92:	require.True(t, v.BindEnv("id").Ok())
+./engine/engine_env_test.go:93:	require.True(t, v.BindEnv("f", "FOOD").Ok())
+./engine/engine_env_test.go:149:	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+./engine/get_status_test.go:25:				return v.GetString("string_value")
+./engine/get_status_test.go:32:				return v.GetBool("bool_value")
+./engine/get_status_test.go:39:				return v.GetInt("int_value")
+./engine/get_status_test.go:46:				return v.GetFloat64("float_value")
+./engine/get_status_test.go:73:	if got, st := v.GetBool("bool_value"); !st.Ok() || got != true {
+./engine/get_status_test.go:77:	if got, st := v.GetInt("int_value"); !st.Ok() || got != 42 {
+./engine/get_status_test.go:81:	if got, st := v.GetFloat64("float_value"); !st.Ok() || got != 3.14 {
+./engine/get_status_test.go:85:	if got, st := v.GetString("string_value"); !st.Ok() || got != "123" {
+./engine/get_status_test.go:104:				_, st := v.GetBool("invalid_bool")
+./engine/get_status_test.go:111:				_, st := v.GetInt("invalid_int")
+./engine/get_status_test.go:118:				_, st := v.GetFloat64("invalid_float")
+./engine/get_status_test.go:147:				_, st := v.GetString("missing")
+./engine/get_status_test.go:154:				_, st := v.GetBool("missing")
+./engine/get_status_test.go:161:				_, st := v.GetInt("missing")
+./engine/get_status_test.go:168:				_, st := v.GetFloat64("missing")
+./engine/engine_config_file_test.go:216:		st := v.ReadInConfig()
+./engine/engine_config_file_test.go:241:		st := v.ReadInConfig()
+./engine/engine_config_file_test.go:266:		st := v.ReadInConfig()
+./engine/engine_config_file_test.go:298:		st := v.ReadInConfig()
+./engine/engine_config_file_test.go:309:		st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+./engine/engine_config_file_test.go:325:		st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+./engine/engine_config_file_test.go:333:	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleSrc))
+./engine/engine_config_file_test.go:353:	st := v.ReadInConfig()
+./engine/engine_config_file_test.go:369:	st := v.ReadInConfig()
+./engine/engine_config_file_test.go:385:	st := v.MergeInConfig()
+./engine/get_status.go:37:func (v *Engine) GetString(key string) (string, status.Status) {
+./engine/get_status.go:54:func (v *Engine) GetBool(key string) (bool, status.Status) {
+./engine/get_status.go:71:func (v *Engine) GetInt(key string) (int, status.Status) {
+./engine/get_status.go:88:func (v *Engine) GetFloat64(key string) (float64, status.Status) {
+./engine/engine_defaults_test.go:20:	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+./engine/engine_defaults_test.go:53:	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+./engine/engine_defaults_test.go:96:	st := v.Unmarshal(&C)
+./engine/status_getter_test_helpers_test.go:7:	value, st := v.GetString(key)
+./engine/status_getter_test_helpers_test.go:9:		t.Fatalf("GetString(%q): %v", key, st)
+./engine/status_getter_test_helpers_test.go:16:	value, st := v.GetBool(key)
+./engine/status_getter_test_helpers_test.go:18:		t.Fatalf("GetBool(%q): %v", key, st)
+./engine/status_getter_test_helpers_test.go:25:	value, st := v.GetInt(key)
+./engine/status_getter_test_helpers_test.go:27:		t.Fatalf("GetInt(%q): %v", key, st)
+./engine/status_getter_test_helpers_test.go:34:	value, st := v.GetFloat64(key)
+./engine/status_getter_test_helpers_test.go:36:		t.Fatalf("GetFloat64(%q): %v", key, st)
+./engine/engine_search_test.go:109:	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+./engine/finder_example_test.go:44:	v.ReadInConfig()
+./engine/finder_example_test.go:46:	value, st := v.GetString("foo")
+./engine/finder_example_test.go:83:	v.ReadInConfig()
+./engine/finder_example_test.go:85:	value, st := v.GetString("foo")
+./engine/flags_test.go:33:	st := BindFlagValues(flagValueSet)
+./engine/flags_test.go:57:	st := BindFlagValue("testvalue", flagValue)
+./engine/engine_unmarshal_test.go:40:	st := v.ReadConfig(r)
+./engine/engine_unmarshal_test.go:43:	st = v.UnmarshalExact(target)
+./engine/engine_unmarshal_test.go:62:	require.True(t, v.Unmarshal(&C).Ok(), "unable to decode into struct")
+./engine/engine_unmarshal_test.go:76:	require.True(t, v.Unmarshal(&C).Ok(), "unable to decode into struct")
+./engine/engine_unmarshal_test.go:104:			err := json.Unmarshal([]byte(raw), &m)
+./engine/engine_unmarshal_test.go:118:	require.True(t, v.Unmarshal(&C).Ok(), "unable to decode into struct")
+./engine/engine_unmarshal_test.go:142:			err := json.Unmarshal([]byte(raw), &m)
+./engine/engine_unmarshal_test.go:153:	require.True(t, v.Unmarshal(&C, opt).Ok(), "unable to decode into struct")
+./engine/engine_unmarshal_test.go:200:		if st := v.Unmarshal(&config); !st.Ok() {
+./engine/engine_unmarshal_test.go:226:		if st := v.Unmarshal(&config); !st.Ok() {
+./engine/engine_unmarshal_test.go:251:		st := v.Unmarshal(&config, func(config *mapstructure.DecoderConfig) {
+./engine/engine_unmarshal_test.go:262:		if st := v.UnmarshalExact(&config); !st.Ok() {
+./engine/engine_unmarshal_test.go:289:	st := v.ReadConfig(bytes.NewBuffer(yamlInvalid))
+./engine/engine_unmarshal_test.go:313:	st := v.UnmarshalKey("parent", &items)
+./engine/engine_unmarshal_test.go:325:	st := v.BindPFlags(flags)
+./engine/engine_unmarshal_test.go:334:	assert.True(t, v.Unmarshal(config).Ok())
+./manager.go:72:	if st := loadConf.LoadFile(path); !st.Ok() {
+./manager.go:97:	if st = loadConf.Observe(path); !st.Ok() {
+./manager.go:191:	return c.Dump(path)
+./viper_config_concurrency_test.go:31:				host, st := cfg.GetString("server.host")
+./viper_config_concurrency_test.go:36:				port, st := cfg.GetInt("server.port")
+./viper_config_concurrency_test.go:41:				enabled, st := cfg.GetBool("server.enabled")
+./config.go:31:	GetBool(key string) (bool, status.Status)
+./config.go:35:	GetInt(key string) (int, status.Status)
+./config.go:39:	GetFloat(key string) (float64, status.Status)
+./config.go:43:	GetString(key string) (string, status.Status)
+./config.go:49:	Dump(path string) status.Status
+./config.go:77:	LoadFile(path string) status.Status
+./config.go:80:	LoadString(path string) status.Status
+./config.go:97:	Observe(path string) status.Status
+./config.go:252:	value, err := c.Config.GetBool(key)
+./config.go:262:	value, err := c.Config.GetInt(key)
+./config.go:272:	value, err := c.Config.GetFloat(key)
+./config.go:282:	value, err := c.Config.GetString(key)
+./config.go:302:	value, err := c.Config.GetBool(key)
+./config.go:312:	value, err := c.Config.GetInt(key)
+./config.go:322:	value, err := c.Config.GetFloat(key)
+./config.go:332:	value, err := c.Config.GetString(key)
+./config.go:360:	old, err := c.Config.GetBool(key)
+./config.go:375:	old, err := c.Config.GetInt(key)
+./config.go:390:	old, err := c.Config.GetFloat(key)
+./config.go:405:	old, err := c.Config.GetString(key)
+./viper_config_error_test.go:24:	_, st := cfg.GetInt("server.port")
+./viper_config_error_test.go:36:	_, st := cfg.GetBool("server.enabled")
+./viper_config_observe_test.go:18:	requireOK(t, cfg.Observe(path))
+./viper_config_observe_test.go:25:	st := cfg.Observe(path)
+./config_manager_test.go:89:	got, st := c.GetString(key)
+./config_manager_test.go:91:		t.Fatalf("GetString(%q) failed: %v", key, st)
+./config_manager_test.go:94:		t.Fatalf("GetString(%q) = %q, want %q", key, got, want)
+./config_manager_test.go:198:			value, st := load.GetString("name")
+./config_manager_test.go:233:			value, st := load.GetString("name")
+./config_manager_test.go:241:			oldValue, st := online.GetString("processed")
+./config_manager_test.go:246:			newValue, st := load.GetString("name")
+./config_manager_test.go:315:			value, st := load.GetString("name")
+./config_manager_test.go:491:			oldValue, st := current.GetString("name")
+./config_manager_test.go:496:			newValue, st := incoming.GetString("name")
+./config_manager_test.go:644:	st = loaded.LoadFile(path)
+./viper_config_test.go:55:				v, err := cfg.GetBool(key)
+./viper_config_test.go:64:				v, err := cfg.GetInt(key)
+./viper_config_test.go:73:				v, err := cfg.GetFloat(key)
+./viper_config_test.go:82:				v, err := cfg.GetString(key)
+./viper_config_test.go:179:	value, err := view.GetString("name")
+./viper_config_test.go:181:		t.Fatalf("View().GetString() error: %v", err)
+./viper_config_test.go:184:		t.Fatalf("View().GetString() = %q, want %q", value, "kumo")
+./viper_config_test.go:189:	value, err = view.GetString("name")
+./viper_config_test.go:191:		t.Fatalf("View().GetString() error after update: %v", err)
+./viper_config_test.go:214:	host, err := sub.GetString("host")
+./viper_config_test.go:216:		t.Fatalf("Sub().GetString(host) error: %v", err)
+./viper_config_test.go:222:	port, err := sub.GetInt("port")
+./viper_config_test.go:224:		t.Fatalf("Sub().GetInt(port) error: %v", err)
+./viper_config_test.go:256:	value, err := cfg.GetString("name")
+./viper_config_test.go:264:	port, err := cfg.GetInt("database.port")
+./viper_config_test.go:275:	value, err = cloned.GetString("name")
+./viper_config_test.go:295:	value, err := cfg.GetString("name")
+./viper_config_test.go:315:	if err := json.Unmarshal([]byte(result), &data); err != nil {
+./viper_config_test.go:368:			if err := cfg.LoadString(tt.content); !err.Ok() {
+./viper_config_test.go:369:				t.Fatalf("LoadString() error: %v", err)
+./viper_config_test.go:372:			got, err := cfg.GetString(tt.key)
+./viper_config_test.go:374:				t.Fatalf("GetString(%q) error: %v", tt.key, err)
+./viper_config_test.go:377:				t.Fatalf("GetString(%q) = %q, want %q",
+./viper_config_test.go:387:	err := cfg.LoadString("")
+./viper_config_test.go:389:		t.Fatal("LoadString(empty) expected an error")
+./viper_config_test.go:392:	err = cfg.LoadString("not: [valid: yaml")
+./viper_config_test.go:394:		t.Fatal("LoadString(invalid YAML) expected an error")
+./viper_config_test.go:412:	if err := cfg.LoadFile(path); !err.Ok() {
+./viper_config_test.go:413:		t.Fatalf("LoadFile() error: %v", err)
+./viper_config_test.go:416:	name, err := cfg.GetString("server.name")
+./viper_config_test.go:424:	port, err := cfg.GetInt("server.port")
+./viper_config_test.go:436:	err := cfg.LoadFile(filepath.Join(t.TempDir(), "missing.yaml"))
+./viper_config_test.go:438:		t.Fatal("LoadFile() expected an error for missing file")
+./viper_config_test.go:460:			if err := cfg.Dump(path); !err.Ok() {
+./viper_config_test.go:461:				t.Fatalf("Dump() error: %v", err)
+./viper_config_test.go:465:				t.Fatalf("Dump() did not create file: %v", err)
+./viper_config_test.go:469:			if err := loaded.LoadFile(path); !err.Ok() {
+./viper_config_test.go:470:				t.Fatalf("LoadFile() after Dump() error: %v", err)
+./viper_config_test.go:473:			name, err := loaded.GetString("server.name")
+./viper_config_test.go:481:			port, err := loaded.GetInt("server.port")
+./viper_config_test.go:497:	if err := cfg.Dump(path); !err.Ok() {
+./viper_config_test.go:498:		t.Fatalf("Dump() with unknown extension error: %v", err)
+./viper_config_test.go:506:		t.Fatal("Dump() created an empty file")
+./viper_config_test.go:513:	err := cfg.Observe("")
+./viper_config_test.go:515:		t.Fatal("Observe(empty path) expected an error")
+./viper_config_test.go:601:	host, err := cfg.GetString("database.host")
+./viper_config_test.go:609:	port, err := cfg.GetInt("database.port")
+./viper_config_test.go:632:	host, err = sub.GetString("host")
+./viper_config_test.go:695:	requireOK(t, cfg.View().Dump(path))
+./viper_config.go:62:	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
+./viper_config.go:79:func (c *viperConfig) GetBool(key string) (bool, status.Status) {
+./viper_config.go:80:	return c.v.GetBool(key)
+./viper_config.go:84:func (c *viperConfig) GetInt(key string) (int, status.Status) {
+./viper_config.go:85:	return c.v.GetInt(key)
+./viper_config.go:89:func (c *viperConfig) GetFloat(key string) (float64, status.Status) {
+./viper_config.go:90:	return c.v.GetFloat64(key)
+./viper_config.go:94:func (c *viperConfig) GetString(key string) (string, status.Status) {
+./viper_config.go:95:	return c.v.GetString(key)
+./viper_config.go:104:func (c *viperConfig) Dump(path string) status.Status {
+./viper_config.go:107:	if st := v.MergeConfigMap(c.v.AllSettings()); !st.Ok() {
+./viper_config.go:148:	if st := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); !st.Ok() {
+./viper_config.go:163:	if st := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); !st.Ok() {
+./viper_config.go:179:func (c *viperConfig) LoadFile(path string) status.Status {
+./viper_config.go:188:	return c.v.ReadInConfig()
+./viper_config.go:192:func (c *viperConfig) LoadString(content string) status.Status {
+./viper_config.go:200:	return c.v.ReadConfig(bytes.NewBufferString(content))
+./viper_config.go:277:	if st := v.WriteConfigTo(&buf); !st.Ok() {
+./viper_config.go:302:	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
+./viper_config.go:318:func (c *viperConfigView) GetBool(key string) (bool, status.Status) {
+./viper_config.go:319:	return c.v.GetBool(key)
+./viper_config.go:323:func (c *viperConfigView) GetInt(key string) (int, status.Status) {
+./viper_config.go:324:	return c.v.GetInt(key)
+./viper_config.go:328:func (c *viperConfigView) GetFloat(key string) (float64, status.Status) {
+./viper_config.go:329:	return c.v.GetFloat64(key)
+./viper_config.go:333:func (c *viperConfigView) GetString(key string) (string, status.Status) {
+./viper_config.go:334:	return c.v.GetString(key)
+./viper_config.go:343:func (c *viperConfigView) Dump(path string) status.Status {
+./viper_config.go:345:	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
+./viper_config.go:378:func (c *viperConfig) Observe(path string) status.Status {
+./internal/encoding/toml/codec.go:21:	if err := toml.Unmarshal(b, &v); err != nil {
+./internal/encoding/yaml/codec.go:20:	if err := yaml.Unmarshal(b, &v); err != nil {
+./internal/encoding/json/codec.go:35:	if err := json.Unmarshal(b, &v); err != nil {

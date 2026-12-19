@@ -7,10 +7,11 @@ package engine
 
 import (
 	"fmt"
-	"github.com/fsnotify/fsnotify"
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/fsnotify/fsnotify"
 )
 
 // OnConfigChange sets the event handler that is called when a config file changes.
@@ -35,10 +36,11 @@ func (v *Engine) WatchConfig() {
 			os.Exit(1)
 		}
 		defer watcher.Close()
+
 		// we have to watch the entire directory to pick up renames/atomic saves in a cross-platform way
-		filename, err := v.getConfigFile()
-		if err != nil {
-			v.logger.Error(fmt.Sprintf("get config file: %s", err))
+		filename, st := v.getConfigFile()
+		if !st.Ok() {
+			v.logger.Error(fmt.Sprintf("get config file: %s", st))
 			initWG.Done()
 			return
 		}
@@ -65,9 +67,9 @@ func (v *Engine) WatchConfig() {
 						(event.Has(fsnotify.Write) || event.Has(fsnotify.Create))) ||
 						(currentConfigFile != "" && currentConfigFile != realConfigFile) {
 						realConfigFile = currentConfigFile
-						err := v.ReadInConfig()
-						if err != nil {
-							v.logger.Error(fmt.Sprintf("read config file: %s", err))
+						st := v.ReadInConfig()
+						if !st.Ok() {
+							v.logger.Error(fmt.Sprintf("read config file: %s", st))
 						}
 						if v.onConfigChange != nil {
 							v.onConfigChange(event)
@@ -86,6 +88,7 @@ func (v *Engine) WatchConfig() {
 				}
 			}
 		}()
+
 		err = watcher.Add(configDir)
 		if err != nil {
 			v.logger.Error(fmt.Sprintf("failed to add watcher: %s", err))

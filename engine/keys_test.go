@@ -85,8 +85,8 @@ func TestAllKeys(t *testing.T) {
 func TestAllKeysWithEnv(t *testing.T) {
 	v := New()
 
-	v.BindEnv("id")
-	v.BindEnv("foo.bar")
+	require.True(t, v.BindEnv("id").Ok())
+	require.True(t, v.BindEnv("foo.bar").Ok())
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 
 	t.Setenv("ID", "13")
@@ -99,7 +99,9 @@ func TestIsSet(t *testing.T) {
 	v := New()
 	v.SetConfigType("yaml")
 
-	v.ReadConfig(bytes.NewBuffer(yamlExample))
+	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+	require.True(t, st.Ok(), st.Error())
+
 	v.SetDefault("clothing.shoes", "sneakers")
 
 	assert.True(t, v.IsSet("clothing"))
@@ -112,10 +114,10 @@ func TestIsSet(t *testing.T) {
 	assert.True(t, v.IsSet("helloworld"))
 
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	v.BindEnv("eyes")
-	v.BindEnv("foo")
-	v.BindEnv("clothing.hat")
-	v.BindEnv("clothing.hats")
+	require.True(t, v.BindEnv("eyes").Ok())
+	require.True(t, v.BindEnv("foo").Ok())
+	require.True(t, v.BindEnv("clothing.hat").Ok())
+	require.True(t, v.BindEnv("clothing.hats").Ok())
 
 	t.Setenv("FOO", "bar")
 	t.Setenv("CLOTHING_HAT", "bowler")
@@ -129,9 +131,10 @@ func TestIsSet(t *testing.T) {
 	flagset.Bool("foobaz", false, "foobaz")
 	flagset.Bool("barbaz", false, "barbaz")
 	foobaz, barbaz := flagset.Lookup("foobaz"), flagset.Lookup("barbaz")
-	v.BindPFlag("foobaz", foobaz)
-	v.BindPFlag("barbaz", barbaz)
-	barbaz.Value.Set("true")
+
+	require.True(t, v.BindPFlag("foobaz", foobaz).Ok())
+	require.True(t, v.BindPFlag("barbaz", barbaz).Ok())
+	require.NoError(t, barbaz.Value.Set("true"))
 	barbaz.Changed = true
 
 	assert.False(t, v.IsSet("foobaz"))
@@ -141,7 +144,9 @@ func TestIsSet(t *testing.T) {
 func TestSub(t *testing.T) {
 	v := New()
 	v.SetConfigType("yaml")
-	v.ReadConfig(bytes.NewBuffer(yamlExample))
+
+	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+	require.True(t, st.Ok(), st.Error())
 
 	subv := v.Sub("clothing")
 	assert.Equal(t, v.Get("clothing.pants.size"), subv.Get("pants.size"))
@@ -166,8 +171,8 @@ func TestSubWithKeyDelimiter(t *testing.T) {
 	v := NewWithOptions(KeyDelimiter("::"))
 	v.SetConfigType("yaml")
 	r := strings.NewReader(string(yamlExampleWithDot))
-	err := v.unmarshalReader(r, v.config)
-	require.NoError(t, err)
+	st := v.unmarshalReader(r, v.config)
+	require.True(t, st.Ok(), st.Error())
 
 	subv := v.Sub("emails")
 	assert.Equal(t, "01/02/03", subv.Get("steve@hacker.com::created"))
@@ -178,8 +183,8 @@ func TestKeyDelimiter(t *testing.T) {
 	v.SetConfigType("yaml")
 	r := strings.NewReader(string(yamlExampleWithDot))
 
-	err := v.unmarshalReader(r, v.config)
-	require.NoError(t, err)
+	st := v.unmarshalReader(r, v.config)
+	require.True(t, st.Ok(), st.Error())
 
 	values := map[string]any{
 		"image": map[string]any{
@@ -215,7 +220,8 @@ func TestKeyDelimiter(t *testing.T) {
 
 	var actual config
 
-	require.NoError(t, v.Unmarshal(&actual))
+	st = v.Unmarshal(&actual)
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, expected, actual)
 }
@@ -225,8 +231,8 @@ func TestSliceIndexAccess(t *testing.T) {
 	v.SetConfigType("yaml")
 	r := strings.NewReader(string(yamlDeepNestedSlices))
 
-	err := v.unmarshalReader(r, v.config)
-	require.NoError(t, err)
+	st := v.unmarshalReader(r, v.config)
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, "The Expanse", mustGetString(t, v, "tv.0.title"))
 	assert.Equal(t, "February 1, 2017", mustGetString(t, v, "tv.0.seasons.1.first_released"))
@@ -236,7 +242,7 @@ func TestSliceIndexAccess(t *testing.T) {
 	assert.Equal(t, "The Expanse", mustGetString(t, v, "tv.0.title_i18n.USA"))
 	assert.Equal(t, "エクスパンス -巨獣めざめる-", mustGetString(t, v, "tv.0.title_i18n.Japan"))
 
-	_, st := v.GetString("tv.0.seasons.2.first_released")
+	_, st = v.GetString("tv.0.seasons.2.first_released")
 	assert.False(t, st.Ok())
 
 	assert.Equal(t, "Static", mustGetString(t, v, "tv.0.episodes.1.2"))

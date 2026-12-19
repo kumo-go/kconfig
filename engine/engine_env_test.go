@@ -2,20 +2,22 @@ package engine
 
 import (
 	"bytes"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestEnv(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
+	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading json data")
 
-	v.BindEnv("id")
-	v.BindEnv("f", "FOOD", "OLD_FOOD")
+	require.True(t, v.BindEnv("id").Ok())
+	require.True(t, v.BindEnv("f", "FOOD", "OLD_FOOD").Ok())
 
 	t.Setenv("ID", "13")
 	t.Setenv("FOOD", "apple")
@@ -35,9 +37,10 @@ func TestMultipleEnv(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
+	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading json data")
 
-	v.BindEnv("f", "FOOD", "OLD_FOOD")
+	require.True(t, v.BindEnv("f", "FOOD", "OLD_FOOD").Ok())
 
 	t.Setenv("OLD_FOOD", "banana")
 
@@ -48,10 +51,11 @@ func TestEmptyEnv(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
+	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading json data")
 
-	v.BindEnv("type")
-	v.BindEnv("name")
+	require.True(t, v.BindEnv("type").Ok())
+	require.True(t, v.BindEnv("name").Ok())
 
 	t.Setenv("TYPE", "")
 
@@ -63,12 +67,13 @@ func TestEmptyEnv_Allowed(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
+	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading json data")
 
 	v.AllowEmptyEnv(true)
 
-	v.BindEnv("type")
-	v.BindEnv("name")
+	require.True(t, v.BindEnv("type").Ok())
+	require.True(t, v.BindEnv("name").Ok())
 
 	t.Setenv("TYPE", "")
 
@@ -80,11 +85,12 @@ func TestEnvPrefix(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
+	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading json data")
 
 	v.SetEnvPrefix("foo")
-	v.BindEnv("id")
-	v.BindEnv("f", "FOOD")
+	require.True(t, v.BindEnv("id").Ok())
+	require.True(t, v.BindEnv("f", "FOOD").Ok())
 
 	t.Setenv("FOO_ID", "13")
 	t.Setenv("FOOD", "apple")
@@ -140,7 +146,9 @@ func TestEnvSubConfig(t *testing.T) {
 	v := New()
 	v.SetConfigType("yaml")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(yamlExample)), "Error reading json data")
+	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading json data")
+
 	v.AutomaticEnv()
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 

@@ -12,12 +12,14 @@ func TestRemotePrecedence(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
 
-	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
+	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
+	require.True(t, st.Ok(), st.Error(), "Error reading json data")
 
 	assert.Equal(t, "0001", v.Get("id"))
 
 	remote := bytes.NewReader(remoteExample)
-	require.NoError(t, v.unmarshalReader(remote, v.kvstore), "Error reading json data in to kvstore")
+	st = v.unmarshalReader(remote, v.kvstore)
+	require.True(t, st.Ok(), st.Error(), "Error reading json data in to kvstore")
 
 	assert.Equal(t, "0001", v.Get("id"))
 	assert.NotEqual(t, "cronut", v.Get("type"))
@@ -30,8 +32,8 @@ func TestRemotePrecedence(t *testing.T) {
 func TestMergeConfig(t *testing.T) {
 	v := New()
 	v.SetConfigType("yml")
-	err := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
-	require.NoError(t, err)
+	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, 37890, mustGetInt(t, v, "hello.pop"))
 	assert.Equal(t, int32(37890), v.GetInt32("hello.pop"))
@@ -42,11 +44,11 @@ func TestMergeConfig(t *testing.T) {
 	assert.Equal(t, uint32(37890), v.GetUint32("hello.pop"))
 	assert.Equal(t, uint64(9223372036854775808), v.GetUint64("hello.num2pow63"))
 	assert.Len(t, v.GetStringSlice("hello.world"), 4)
-	_, st := v.GetString("fu")
+	_, st = v.GetString("fu")
 	assert.False(t, st.Ok())
 
-	err = v.MergeConfig(bytes.NewBuffer(yamlMergeExampleSrc))
-	require.NoError(t, err)
+	st = v.MergeConfig(bytes.NewBuffer(yamlMergeExampleSrc))
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, 45000, mustGetInt(t, v, "hello.pop"))
 	assert.Equal(t, int32(45000), v.GetInt32("hello.pop"))
@@ -60,19 +62,19 @@ func TestMergeConfig(t *testing.T) {
 func TestMergeConfigWithSetConfigFile(t *testing.T) {
 	v := New()
 	v.SetConfigFile("config.yaml")
-	err := v.MergeConfig(bytes.NewBuffer(yamlMergeExampleSrc))
-	require.NoError(t, err)
+	st := v.MergeConfig(bytes.NewBuffer(yamlMergeExampleSrc))
+	require.True(t, st.Ok(), st.Error())
 	assert.Equal(t, 45000, mustGetInt(t, v, "hello.pop"))
 }
 
 func TestMergeConfigOverrideType(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
-	err := v.ReadConfig(bytes.NewBuffer(jsonMergeExampleTgt))
-	require.NoError(t, err)
+	st := v.ReadConfig(bytes.NewBuffer(jsonMergeExampleTgt))
+	require.True(t, st.Ok(), st.Error())
 
-	err = v.MergeConfig(bytes.NewBuffer(jsonMergeExampleSrc))
-	require.NoError(t, err)
+	st = v.MergeConfig(bytes.NewBuffer(jsonMergeExampleSrc))
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, "pop str", mustGetString(t, v, "hello.pop"))
 	assert.Equal(t, "foo str", mustGetString(t, v, "hello.foo"))
@@ -81,16 +83,16 @@ func TestMergeConfigOverrideType(t *testing.T) {
 func TestMergeConfigNoMerge(t *testing.T) {
 	v := New()
 	v.SetConfigType("yml")
-	err := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
-	require.NoError(t, err)
+	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, 37890, mustGetInt(t, v, "hello.pop"))
 	assert.Len(t, v.GetStringSlice("hello.world"), 4)
-	_, st := v.GetString("fu")
+	_, st = v.GetString("fu")
 	assert.False(t, st.Ok())
 
-	err = v.ReadConfig(bytes.NewBuffer(yamlMergeExampleSrc))
-	require.NoError(t, err)
+	st = v.ReadConfig(bytes.NewBuffer(yamlMergeExampleSrc))
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, 45000, mustGetInt(t, v, "hello.pop"))
 	assert.Empty(t, v.GetStringSlice("hello.world"))
@@ -102,8 +104,8 @@ func TestMergeConfigNoMerge(t *testing.T) {
 func TestMergeConfigMap(t *testing.T) {
 	v := New()
 	v.SetConfigType("yml")
-	err := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
-	require.NoError(t, err)
+	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
+	require.True(t, st.Ok(), st.Error())
 
 	assertFn := func(i int) {
 		large := v.GetInt64("hello.largenum")
@@ -123,8 +125,8 @@ func TestMergeConfigMap(t *testing.T) {
 		},
 	}
 
-	err = v.MergeConfigMap(update)
-	require.NoError(t, err)
+	st = v.MergeConfigMap(update)
+	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, 345, mustGetInt(t, v, "world.rock"))
 

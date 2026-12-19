@@ -3,14 +3,15 @@ package engine
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/go-viper/mapstructure/v2"
-	"github.com/spf13/pflag"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/go-viper/mapstructure/v2"
+	"github.com/spf13/pflag"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestUnmarshaling(t *testing.T) {
@@ -18,7 +19,9 @@ func TestUnmarshaling(t *testing.T) {
 	v.SetConfigType("yaml")
 	r := bytes.NewReader(yamlExample)
 
-	v.unmarshalReader(r, v.config)
+	st := v.unmarshalReader(r, v.config)
+	require.True(t, st.Ok())
+
 	assert.True(t, v.InConfig("name"))
 	assert.True(t, v.InConfig("clothing.jacket"))
 	assert.False(t, v.InConfig("state"))
@@ -34,9 +37,11 @@ func TestUnmarshalExact(t *testing.T) {
 	target := &testUnmarshalExtra{}
 	v.SetConfigType("yaml")
 	r := bytes.NewReader(yamlExampleWithExtras)
-	v.ReadConfig(r)
-	err := v.UnmarshalExact(target)
-	assert.Error(t, err, "UnmarshalExact should error when populating a struct from a conf that contains unused fields")
+	st := v.ReadConfig(r)
+	require.True(t, st.Ok())
+
+	st = v.UnmarshalExact(target)
+	assert.False(t, st.Ok(), "UnmarshalExact should error when populating a struct from a conf that contains unused fields")
 }
 
 func TestUnmarshal(t *testing.T) {
@@ -54,7 +59,7 @@ func TestUnmarshal(t *testing.T) {
 	}
 
 	var C config
-	require.NoError(t, v.Unmarshal(&C), "unable to decode into struct")
+	require.True(t, v.Unmarshal(&C).Ok(), "unable to decode into struct")
 
 	assert.Equal(
 		t,
@@ -68,7 +73,7 @@ func TestUnmarshal(t *testing.T) {
 	)
 
 	v.Set("port", 1234)
-	require.NoError(t, v.Unmarshal(&C), "unable to decode into struct")
+	require.True(t, v.Unmarshal(&C).Ok(), "unable to decode into struct")
 
 	assert.Equal(
 		t,
@@ -110,7 +115,7 @@ func TestUnmarshalWithDefaultDecodeHook(t *testing.T) {
 
 	var C config
 
-	require.NoError(t, v.Unmarshal(&C), "unable to decode into struct")
+	require.True(t, v.Unmarshal(&C).Ok(), "unable to decode into struct")
 
 	assert.Equal(t, &config{
 		Credentials: map[string]string{"foo": "bar"},
@@ -145,7 +150,7 @@ func TestUnmarshalWithDecoderOptions(t *testing.T) {
 
 	var C config
 
-	require.NoError(t, v.Unmarshal(&C, opt), "unable to decode into struct")
+	require.True(t, v.Unmarshal(&C, opt).Ok(), "unable to decode into struct")
 
 	assert.Equal(t, &config{
 		Credentials: map[string]string{"foo": "bar"},
@@ -192,8 +197,8 @@ func TestUnmarshalWithAutomaticEnv(t *testing.T) {
 
 	t.Run("OK", func(t *testing.T) {
 		var config Configuration
-		if err := v.Unmarshal(&config); err != nil {
-			t.Fatalf("unable to decode into struct, %v", err)
+		if st := v.Unmarshal(&config); !st.Ok() {
+			t.Fatalf("unable to decode into struct, %v", st)
 		}
 
 		assert.Equal(
@@ -218,8 +223,8 @@ func TestUnmarshalWithAutomaticEnv(t *testing.T) {
 		var config Configuration
 
 		v.Set("port", 1234)
-		if err := v.Unmarshal(&config); err != nil {
-			t.Fatalf("unable to decode into struct, %v", err)
+		if st := v.Unmarshal(&config); !st.Ok() {
+			t.Fatalf("unable to decode into struct, %v", st)
 		}
 
 		assert.Equal(
@@ -243,19 +248,19 @@ func TestUnmarshalWithAutomaticEnv(t *testing.T) {
 	t.Run("Unset", func(t *testing.T) {
 		var config Configuration
 
-		err := v.Unmarshal(&config, func(config *mapstructure.DecoderConfig) {
+		st := v.Unmarshal(&config, func(config *mapstructure.DecoderConfig) {
 			config.ErrorUnset = true
 		})
 
-		assert.Error(t, err, "expected viper.Unmarshal to return error due to unset field 'FLAG'")
+		assert.False(t, st.Ok(), "expected viper.Unmarshal to return error due to unset field 'FLAG'")
 	})
 
 	t.Run("Exact", func(t *testing.T) {
 		var config Configuration
 
 		v.Set("port", 1234)
-		if err := v.UnmarshalExact(&config); err != nil {
-			t.Fatalf("unable to decode into struct, %v", err)
+		if st := v.UnmarshalExact(&config); !st.Ok() {
+			t.Fatalf("unable to decode into struct, %v", st)
 		}
 
 		assert.Equal(
@@ -280,7 +285,9 @@ func TestUnmarshalWithAutomaticEnv(t *testing.T) {
 func TestUnwrapParseErrors(t *testing.T) {
 	v := New()
 	v.SetConfigType("yaml")
-	assert.ErrorAs(t, v.ReadConfig(bytes.NewBuffer(yamlInvalid)), &ConfigParseError{})
+
+	st := v.ReadConfig(bytes.NewBuffer(yamlInvalid))
+	assert.False(t, st.Ok(), "expected invalid YAML to return a failure status")
 }
 
 func TestParseNested(t *testing.T) {
@@ -296,27 +303,27 @@ func TestParseNested(t *testing.T) {
 	}
 
 	config := `[[parent]]
-	delay="100ms"
-	[parent.nested]
-	delay="200ms"
+   delay="100ms"
+   [parent.nested]
+   delay="200ms"
 `
 	initConfig("toml", config, v)
 
 	var items []item
-	err := v.UnmarshalKey("parent", &items)
-	require.NoError(t, err, "unable to decode into struct")
+	st := v.UnmarshalKey("parent", &items)
+	require.True(t, st.Ok(), "unable to decode into struct")
 
 	assert.Len(t, items, 1)
 	assert.Equal(t, 100*time.Millisecond, items[0].Delay)
 	assert.Equal(t, 200*time.Millisecond, items[0].Nested.Delay)
 }
-
 func TestUnmarshal_DotSeparatorBackwardCompatibility(t *testing.T) {
 	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
 	flags.String("foo.bar", "cobra_flag", "")
 
 	v := New()
-	assert.NoError(t, v.BindPFlags(flags))
+	st := v.BindPFlags(flags)
+	require.True(t, st.Ok(), st.Error())
 
 	config := &struct {
 		Foo struct {
@@ -324,6 +331,6 @@ func TestUnmarshal_DotSeparatorBackwardCompatibility(t *testing.T) {
 		}
 	}{}
 
-	assert.NoError(t, v.Unmarshal(config))
+	assert.True(t, v.Unmarshal(config).Ok())
 	assert.Equal(t, "cobra_flag", config.Foo.Bar)
 }
