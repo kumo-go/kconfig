@@ -1,73 +1,45 @@
 # kconfig 剩余改造任务
 
 - **仓库：** `kumo-go/kconfig`
-- **分支：** `feat/viper_merge_dev`
+- **分支：** `feat/observe_dev`
 
-## 1. Encoding 错误迁移
+## 0. 已完成：错误体系迁移（feat/viper_merge_dev）
 
-**文件：** `engine/encoding.go`
+- [x] `engine/encoding.go`：`setINIDottedValue` 等迁移到 `status.Status`
+- [x] `engine/file.go`：`exists` 迁移到 `(bool, status.Status)`
+- [x] `engine/search.go`：`readAsCSV` 迁移到 `status.Status`
+- [x] 全仓 `error` 扫描与豁免清单（remote/外部接口约束）
 
-- [x] `setINIDottedValue`：`error` 改为 `status.Status`
-- [x] 修改所有调用方
-- [x] 更新相关测试
+## 1. 已完成：删除 Engine Watch 全链路
 
-## 2. File 错误迁移
+Engine 回归纯配置引擎：只负责加载、解析、查询和修改，不负责配置变化的监控与通知。
 
-**文件：** `engine/file.go`
+- [x] `engine/watch.go`：整文件删除（WatchConfig/UnwatchConfig/OnConfigChange/watchLoop）
+- [x] `engine/engine_types.go`：删除 watch 字段与 fsnotify/sync 依赖
+- [x] `config.go`：`Config` 接口删除 `Observe`/`Unobserve`/`OnFileChange`
+- [x] `engine_config.go`：删除 Watch 封装层（保留配置文件路径与读取能力）
+- [x] `manager.go`：删除自动更新链路（`observeGen`/`reloadFromWatch`/`stopObserve`；`loadMu` 作为通用加载序列化保留）
+- [x] 删除全部 Watch 相关测试（`engine_watch_test.go`、`engine_config_observe_test.go` 等）
+- [x] `go.mod`：移除 `fsnotify` 依赖（手工编辑；`go.sum` 待下次 `go mod tidy` 刷净）
+- [x] 删除前全仓调用点检查（含兄弟仓库，零外部依赖）
 
-- [x] `exists`：`(bool, error)` 改为 `(bool, status.Status)`
-- [x] 修改所有调用方
-- [x] 更新相关测试
+## 2. 待办：Observe 独立设计（新机制）
 
-## 3. Watch 错误迁移与监听行为
+配置变化监控与通知职责由独立的 observe 机制承担，不再属于 Engine：
 
-**文件：** `engine/watch.go`
+- [ ] 设计 observe 模块的对外接口（观察、回调、生命周期）
+- [ ] 底层复用 `engineConfig` 的加载与解析能力
+- [ ] 单独确定文件监听实现（fsnotify 由 observe 模块引入，不进 Engine）
+- [ ] 与 `ConfigManager` 的 `OnChange`/Trigger 体系对接方式
+- [ ] 并发与生命周期语义（停止、重复观察、旧观察失效）
 
-- [x] 检查 Watch 公开接口和内部函数的错误返回类型
-- [x] 原生 `error` 统一改为 `status.Status`
-- [x] 统一内部错误构造和传播（`status.InternalWrap` / `ConfigFileNotFoundError`）
-- [x] 检查 watcher 启动、运行及停止时的错误处理（启动错误同步返回 status，移除 `os.Exit(1)`）
-- [x] 检查 watcher 资源释放和重复启动行为（新增 `UnwatchConfig`，重启前先停旧 watcher）
-- [x] 更新 Watch 相关测试
+## 3. 待办：测试与验收
 
-## 4. ConfigManager 自动更新
+- [ ] 执行 `go test ./...`
+- [ ] 执行 `go vet ./...`
+- [ ] `go mod tidy` 清理 `go.sum` 中 fsnotify 残留条目
 
-**文件：** `manager.go`
-
-- [x] 注册配置文件变化回调（`Config.OnFileChange` + `Observe` 内 fan-out）
-- [x] 文件变化后重新加载配置（engine watchLoop 原地 `ReadInConfig`，回调即最新）
-- [x] 文件变化后执行 `OnChange` 和 Trigger（`reloadFromWatch`）
-- [x] 加载成功后更新 `OnlineConfig`
-- [x] 加载失败时保留原有有效配置
-- [x] 重复加载时停止旧 watcher（`stopObserveLocked` → `Unobserve`，阻塞至旧循环退出）
-- [x] 防止旧 watcher 覆盖新配置（世代号 `observeGen` 过滤陈旧回调）
-- [x] 处理并发加载和配置变化（manager `mu` 串行化 + 无锁环设计）
-- [x] 确保 watcher 正确释放（`UnwatchConfig` 关闭 stop/Event 循环并 `watchWG.Wait()`）
-
-## 5. 测试与验收
-
-- [x] 更新 Encoding 相关测试（INI Decode/Encode、dotted key、行号报错）
-- [x] 更新 File 相关测试（`file_test.go`：文件/目录/缺失/Stat 错误）
-- [x] 更新 Watch 相关测试（启动错误、Unwatch、重启恰好一次、幂等）
-- [x] 更新 ConfigManager 相关测试（自动重载、失败保留、重复加载停旧 watcher、并发）
-- [x] 全仓扫描原生 `error` 返回签名
-- [x] 全仓扫描原生 `error` 字段及错误实现
-- [ ] 执行 `go test ./...`（用户约束：未执行）
-- [ ] 执行 `go vet ./...`（用户约束：未执行）
-
-**豁免清单（保留原生 `error`，属外部接口约束）：**
-
-- `engine/remote.go` — 第 6 节 RemoteConfig 独立设计时迁移
-- `engine/transfer.go:109` — `mapstructure.DecodeHookFunc` 外部接口签名
-- `engine/logger.go:21` — `slog.Handler.Handle` 接口约束
-- 测试中 pflag `Value.Set`（`engine_test_helpers_test.go:128`）— 外部接口
-- `stringToStringConv`/`stringToIntConv` 内 `var err error` — 局部变量，非返回签名
-
-**顺手迁移：** `engine/search.go` `readAsCSV` → `status.Status`（调用方丢弃语义不变）。
-
-## 6. 后续独立设计
-
-**RemoteConfig**
+## 4. 后续独立设计：RemoteConfig
 
 - [ ] 独立设计 `RemoteConfig`
 - [ ] 底层复用 `engineConfig`

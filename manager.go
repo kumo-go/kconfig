@@ -50,37 +50,17 @@ type ConfigManager struct {
 	ConfigRegistry ConfigRegistry
 	Creator        ConfigCreator
 
-	// loadMu serializes complete load operations (stop old watcher,
-	// process, start new watcher) so concurrent loads cannot interleave
-	// and orphan a watcher. Lock order: loadMu -> mu. Watch callbacks
-	// only take mu, so the ordering is deadlock-free.
+	// loadMu serializes complete load operations so concurrent loads
+	// cannot interleave. Lock order: loadMu -> mu.
 	loadMu sync.Mutex
-
-	// observeGen is the generation counter of the currently observed
-	// configuration file. It is incremented on every (re)load so stale
-	// watcher callbacks can detect they belong to an obsolete watcher
-	// and must not overwrite newer state. Guarded by mu.
-	observeGen uint64
 }
 
 // LoadConfigFile loads a configuration file and applies registered triggers.
 func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
-	// Serialize the complete load sequence (stop old watcher, process,
-	// start new watcher) so concurrent loads cannot interleave: without
-	// this, a load running between another load's stop and start would
-	// orphan its watcher and reuse its generation number.
+	// Serialize complete load operations so concurrent loads cannot
+	// interleave.
 	m.loadMu.Lock()
 	defer m.loadMu.Unlock()
-
-	// Stop the previous watcher (if any) OUTSIDE the manager lock.
-	//
-	// Stopping blocks until the old event loop has exited (so no old
-	// callback can be in flight). Doing this while holding m.mu would
-	// deadlock when an old callback is concurrently waiting for m.mu.
-	// The generation counter makes any residual stale callback a no-op.
-	if st := m.stopObserve(); !st.Ok() {
-		return nil, st
-	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -116,27 +96,12 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 	}
 
 	if !st.Ok() {
-		// Processing failed: keep the previously valid configuration
-		// (OnlineConfig and the observe chain stay untouched).
+		// Processing failed: keep the previously valid configuration.
 		return nil, st
 	}
 
 	if result == nil {
 		return nil, status.InternalErrorf("configuration processing returned nil")
-	}
-
-	// File-change callback: registered against the current generation
-	// BEFORE starting the watcher so no change can slip in between.
-	gen := m.observeGen
-	loadConf.OnFileChange(func() {
-		m.reloadFromWatch(gen)
-	})
-
-	if st := loadConf.Observe(path); !st.Ok() {
-		// Starting the new watcher failed: no watcher is running, so
-		// clear the observed config to keep manager state coherent.
-		m.ObservedConfig = nil
-		return nil, st
 	}
 
 	m.OnlineConfig = result
@@ -217,63 +182,6 @@ func (m *ConfigManager) ConfigTriggers() []ConfigTrigger {
 	}
 
 	return triggers
-}
-
-// stopObserve stops the watcher of the currently observed configuration
-// and invalidates its generation.
-//
-// It must be called WITHOUT holding m.mu: stopping blocks until the old
-// event loop exits, which would deadlock against an in-flight callback
-// waiting for m.mu. The generation invalidation happens first (under the
-// lock), so any stale callback that slips through afterwards is discarded
-// by its generation check.
-func (m *ConfigManager) stopObserve() status.Status {
-	m.mu.Lock()
-	m.observeGen++
-	observed := m.ObservedConfig
-	m.ObservedConfig = nil
-	m.mu.Unlock()
-
-	if observed == nil {
-		return status.OkStatus()
-	}
-
-	return observed.Unobserve()
-}
-
-// reloadFromWatch re-applies triggers after the watched file changed and
-// the observed configuration was reloaded by the engine. gen is the
-// generation the callback was registered for; if it no longer matches the
-// manager's current generation, the callback belongs to an obsolete
-// watcher and is discarded.
-func (m *ConfigManager) reloadFromWatch(gen uint64) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if gen != m.observeGen {
-		// Stale callback from a superseded watcher.
-		return
-	}
-
-	observed := m.ObservedConfig
-	if observed == nil {
-		return
-	}
-
-	// The engine watcher reloaded the file into the observed config
-	// before invoking the callback. If a change invalidated the content
-	// (e.g. parse failure), OnChange fails and we keep the last known
-	// good OnlineConfig.
-	result, st := m.OnChange(observed)
-	if !st.Ok() {
-		return
-	}
-
-	if result == nil {
-		return
-	}
-
-	m.OnlineConfig = result
 }
 
 // SaveConfigFile saves the supplied configuration to a file.

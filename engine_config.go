@@ -17,13 +17,10 @@ package kconfig
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
-	"github.com/fsnotify/fsnotify"
 	"github.com/kumo-go/kconfig/engine"
 	"github.com/kumo-go/status"
 )
@@ -33,9 +30,6 @@ type engineConfig struct {
 
 	v    *engine.Engine
 	name string
-
-	fileMu         sync.Mutex
-	fileCallbacks  []func()
 }
 
 // NewEngineConfig creates an Engine-backed configuration.
@@ -378,59 +372,4 @@ func (c *viperConfigView) ContainPrefix(prefix string) bool {
 	}
 
 	return false
-}
-
-// Observe watches the configuration file for changes.
-func (c *engineConfig) Observe(path string) status.Status {
-	if path == "" {
-		return status.InvalidArgumentErrorf("configuration file path is empty")
-	}
-
-	if _, err := os.Stat(path); err != nil {
-		if os.IsNotExist(err) {
-			return status.NotFoundWrap(fmt.Sprintf("configuration file %q does not exist", path), err)
-		}
-		return status.InternalWrap(err.Error(), err)
-	}
-
-	c.v.SetConfigFile(path)
-
-	// The engine reloads the file before invoking the change handler;
-	// the handler fans out to all registered file-change callbacks.
-	c.v.OnConfigChange(func(_ fsnotify.Event) {
-		c.runFileCallbacks()
-	})
-
-	return c.v.WatchConfig()
-}
-
-// Unobserve stops watching the configuration file and releases watcher
-// resources.
-func (c *engineConfig) Unobserve() status.Status {
-	return c.v.UnwatchConfig()
-}
-
-// OnFileChange registers a callback invoked after the watched file changed
-// and the configuration was reloaded.
-func (c *engineConfig) OnFileChange(cb func()) {
-	if cb == nil {
-		return
-	}
-
-	c.fileMu.Lock()
-	defer c.fileMu.Unlock()
-
-	c.fileCallbacks = append(c.fileCallbacks, cb)
-}
-
-// runFileCallbacks invokes all registered file-change callbacks.
-func (c *engineConfig) runFileCallbacks() {
-	c.fileMu.Lock()
-	callbacks := make([]func(), len(c.fileCallbacks))
-	copy(callbacks, c.fileCallbacks)
-	c.fileMu.Unlock()
-
-	for _, cb := range callbacks {
-		cb()
-	}
 }

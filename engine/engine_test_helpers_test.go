@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -222,43 +221,6 @@ func doTestCaseInsensitive(t *testing.T, typ, config string) {
 	assert.Equal(t, 3, cast.ToInt(v.Get("ef.ijk")))
 	assert.Equal(t, 4, cast.ToInt(v.Get("ef.lm.no")))
 	assert.Equal(t, 5, cast.ToInt(v.Get("ef.lm.p.q")))
-}
-
-func newEngineWithConfigFile(t *testing.T) (*Engine, string) {
-	watchDir := t.TempDir()
-	configFile := path.Join(watchDir, "config.yaml")
-	err := os.WriteFile(configFile, []byte("foo: bar\n"), 0o640)
-	require.NoError(t, err)
-	v := New()
-	v.SetConfigFile(configFile)
-	st := v.ReadInConfig()
-	require.True(t, st.Ok())
-	require.Equal(t, "bar", v.Get("foo"))
-	return v, configFile
-}
-
-func newEngineWithSymlinkedConfigFile(t *testing.T) (*Engine, string, string) {
-	watchDir := t.TempDir()
-	dataDir1 := path.Join(watchDir, "data1")
-	err := os.Mkdir(dataDir1, 0o777)
-	require.NoError(t, err)
-	realConfigFile := path.Join(dataDir1, "config.yaml")
-	t.Logf("Real config file location: %s\n", realConfigFile)
-	err = os.WriteFile(realConfigFile, []byte("foo: bar\n"), 0o640)
-	require.NoError(t, err)
-
-	os.Symlink(dataDir1, path.Join(watchDir, "data"))
-
-	configFile := path.Join(watchDir, "config.yaml")
-	os.Symlink(path.Join(watchDir, "data", "config.yaml"), configFile)
-	t.Logf("Config file location: %s\n", path.Join(watchDir, "config.yaml"))
-
-	v := New()
-	v.SetConfigFile(configFile)
-	st := v.ReadInConfig()
-	require.True(t, st.Ok())
-	require.Equal(t, "bar", v.Get("foo"))
-	return v, watchDir, configFile
 }
 
 var yamlDeepNestedSlices = []byte(`TV:

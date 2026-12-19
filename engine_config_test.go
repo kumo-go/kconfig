@@ -507,15 +507,6 @@ func TestEngineConfigDumpUnknownExtension(t *testing.T) {
 	}
 }
 
-func TestEngineConfigObserveEmptyPath(t *testing.T) {
-	cfg := NewEngineConfig("test")
-
-	err := cfg.Observe("")
-	if err.Ok() {
-		t.Fatal("Observe(empty path) expected an error")
-	}
-}
-
 func TestEngineConfigCloneNestedValues(t *testing.T) {
 	cfg := NewEngineConfig("original")
 
