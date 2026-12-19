@@ -17,55 +17,120 @@
 package observe
 
 import (
+	"crypto/tls"
+	"net/http"
 	"time"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/status"
 )
 
-// Item represents a configuration update, including the current and new
-// configuration contents.
+// Item represents a configuration update.
+//
+// Standard contains the currently committed configuration content.
+// NewConfig contains the candidate configuration content to be applied.
 type Item struct {
-	// Standard is the current configuration content.
+	// Standard is the configuration content expected to be current.
 	Standard string
 
-	// NewConfig is the new configuration content.
+	// NewConfig is the candidate configuration content.
 	NewConfig string
+
+	Version int
 }
 
 // Receiver handles configuration updates reported by an Observer.
+//
+// The Observer commits an update only after ReceiveItem returns
+// successfully. If processing fails, the previously committed
+// configuration remains unchanged.
 type Receiver interface {
-	// ReceiveItem processes a configuration update.
-	// The update is committed by the Observer only after successful processing.
+	// ReceiveItem processes a candidate configuration update.
 	ReceiveItem(item Item) status.Status
+}
+
+// HTTPOption specifies HTTP configuration source options.
+type HTTPOption struct {
+	// Client specifies a custom HTTP client.
+	// When nil, the observer creates its own client.
+	Client *http.Client
+
+	// TLS specifies TLS configuration for HTTPS connections.
+	TLS *tls.Config
+
+	// Headers specifies additional HTTP request headers.
+	Headers http.Header
+
+	// Timeout specifies the HTTP request timeout.
+	Timeout time.Duration
 }
 
 // Option specifies the parameters used to initialize and run an Observer.
 type Option struct {
-	// Uri specifies the configuration source location.
-	Uri string
+	// Identity specifies the configuration source identity.
+	Identity identity.Identity
 
 	// Interval specifies the polling interval for periodic fetchers.
 	Interval time.Duration
+
+	// EndPoints specifies backend service endpoints.
+	EndPoints []identity.Uri
+
+	// HTTP specifies HTTP source options.
+	HTTP HTTPOption
 }
 
-// Observer defines the lifecycle and configuration state management
-// of a configuration observation source.
+// Observer defines the lifecycle of a configuration observation source.
+//
+// The observer lifecycle consists of three stages:
+//
+//   - Bootstrap: Retrieves the initial configuration content.
+//   - Initialization: The caller parses the content and applies it using
+//     ApplyStandard. The initial configuration is considered initialized
+//     only after ApplyStandard succeeds.
+//   - Observation: Start begins monitoring configuration changes and
+//     delivers updates to the Receiver. An update is committed only after
+//     the Receiver successfully processes it.
+//
+// Bootstrap and configuration parsing are deliberately separated.
+// Observer is responsible for retrieving and tracking configuration content,
+// while the caller is responsible for parsing and applying it.
 type Observer interface {
-	// Standard returns the current configuration content.
+	// Bootstrap retrieves the initial configuration content from the
+	// configuration source specified by option.
+	//
+	// It does not parse or commit the returned content. The caller must
+	// parse the content and call ApplyStandard to establish the initial
+	// configuration before starting observation.
+	Bootstrap(option Option) (string, status.Status)
+
+	// Standard returns the currently committed configuration content.
+	//
+	// Before the initial configuration is applied, the returned value
+	// represents the observer's current standard state.
 	Standard() string
 
-	// ApplyStandard applies a configuration update if the current
-	// configuration matches item.Standard.
-	// It returns an error if the current configuration has changed.
+	// ApplyStandard commits a configuration update.
+	//
+	// The update is applied only if the currently committed configuration
+	// matches item.Standard. If the current configuration has changed,
+	// the update is rejected.
+	//
+	// This method is used both to establish the initial configuration
+	// after Bootstrap and to commit subsequent updates.
 	ApplyStandard(item Item) status.Status
 
-	// Start starts observing configuration changes and delivers updates
-	// to the specified Receiver.
-	Start(receiver Receiver, option Option) status.Status
+	// Start begins observing configuration changes and delivers them
+	// to receiver.
+	//
+	// It should be called only after the initial configuration has been
+	// successfully parsed and committed using ApplyStandard.
+	// Each update is committed only after receiver processes it successfully.
+	Start(receiver Receiver) status.Status
 
 	// Stop stops observing configuration changes.
+	//
+	// After Stop returns successfully, no further configuration updates
+	// are delivered to the receiver.
 	Stop() status.Status
-
-	// Bootstrap retrieves the initial configuration during the load phase.
-	Bootstrap() (string, status.Status)
 }
