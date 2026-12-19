@@ -123,8 +123,14 @@ func (w *worker) run() {
 		}
 
 		w.mu.Lock()
-		w.standard = item.NewConfig
-		w.initialized = true
+
+		// Do not commit a stale event if the standard has changed
+		// while the receiver was processing it.
+		if w.standard == item.Standard {
+			w.standard = item.NewConfig
+			w.initialized = true
+		}
+
 		w.mu.Unlock()
 	}
 }
