@@ -1,87 +1,96 @@
-# A Self-Documenting Makefile: http://marmelab.com/blog/2016/02/29/auto-documented-makefile.html
+# A Self-Documenting Makefile
+# http://marmelab.com/blog/2016/02/29/auto-documented-makefile.html
 
-OS = $(shell uname | tr A-Z a-z)
-export PATH := $(abspath bin/):${PATH}
+.DEFAULT_GOAL := help
+
+# Project
+MODULE := github.com/kumo-go/kconfig
 
 # Build variables
 BUILD_DIR ?= build
-export CGO_ENABLED ?= 0
-export GOOS = $(shell go env GOOS)
-ifeq (${VERBOSE}, 1)
-ifeq ($(filter -v,${GOARGS}),)
-	GOARGS += -v
-endif
-TEST_FORMAT = short-verbose
-endif
+TEST_PKGS ?= ./...
+GOARGS ?=
+RACE ?= 1
 
-# Dependency versions
-GOTESTSUM_VERSION = 1.9.0
-GOLANGCI_VERSION = 1.53.3
-
-# Add the ability to override some variables
-# Use with care
+# Override variables
 -include override.mk
 
-.PHONY: clear
-clear: ## Clear the working area and the project
-	rm -rf bin/
+# Custom targets
+-include custom.mk
+
+.PHONY: all
+all: check ## Run all checks
 
 .PHONY: check
 check: test lint ## Run tests and linters
 
-
-TEST_PKGS ?= ./...
 .PHONY: test
-test: TEST_FORMAT ?= short
-test: SHELL = /bin/bash
-test: export CGO_ENABLED=1
-test: bin/gotestsum ## Run tests
-	@mkdir -p ${BUILD_DIR}
-	bin/gotestsum --no-summary=skipped --junitfile ${BUILD_DIR}/coverage.xml --format ${TEST_FORMAT} -- -race -coverprofile=${BUILD_DIR}/coverage.txt -covermode=atomic $(filter-out -v,${GOARGS}) $(if ${TEST_PKGS},${TEST_PKGS},./...)
+test: ## Run tests
+	@mkdir -p $(BUILD_DIR)
+ifeq ($(RACE),1)
+	CGO_ENABLED=1 go test -race -coverprofile=$(BUILD_DIR)/coverage.out -covermode=atomic $(GOARGS) $(TEST_PKGS)
+else
+	go test -coverprofile=$(BUILD_DIR)/coverage.out -covermode=atomic $(GOARGS) $(TEST_PKGS)
+endif
 
-.PHONY: lint
-lint: lint-go lint-yaml
-lint: ## Run linters
+.PHONY: test-short
+test-short: ## Run tests without race detection and coverage
+	go test $(GOARGS) $(TEST_PKGS)
 
-.PHONY: lint-go
-lint-go:
-	golangci-lint run $(if ${CI},--out-format github-actions,)
-
-.PHONY: lint-yaml
-lint-yaml:
-	yamllint $(if ${CI},-f github,) --no-warnings .
+.PHONY: vet
+vet: ## Run go vet
+	go vet ./...
 
 .PHONY: fmt
-fmt: ## Format code
-	golangci-lint run --fix
+fmt: ## Format Go source files
+	gofmt -w $$(find . -name '*.go' -not -path './vendor/*')
 
-deps: bin/golangci-lint bin/gotestsum yamllint
-deps: ## Install dependencies
+.PHONY: fmt-check
+fmt-check: ## Check Go formatting
+	@files="$$(gofmt -l $$(find . -name '*.go' -not -path './vendor/*'))"; \
+	if [ -n "$$files" ]; then \
+		echo "The following files need gofmt:"; \
+		echo "$$files"; \
+		exit 1; \
+	fi
 
-bin/gotestsum:
-	@mkdir -p bin
-	curl -L https://github.com/gotestyourself/gotestsum/releases/download/v${GOTESTSUM_VERSION}/gotestsum_${GOTESTSUM_VERSION}_${OS}_amd64.tar.gz | tar -zOxf - gotestsum > ./bin/gotestsum && chmod +x ./bin/gotestsum
+.PHONY: lint
+lint: fmt-check vet ## Run formatting and static checks
 
-bin/golangci-lint:
-	@mkdir -p bin
-	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | bash -s -- v${GOLANGCI_VERSION}
+.PHONY: deps
+deps: ## Download Go module dependencies
+	go mod download
 
-.PHONY: yamllint
-yamllint:
-	pip3 install --user yamllint
+.PHONY: tidy
+tidy: ## Tidy Go module dependencies
+	go mod tidy
 
-# Add custom targets here
--include custom.mk
+.PHONY: clean
+clean: ## Remove generated build artifacts
+	rm -rf $(BUILD_DIR)
+
+.PHONY: clear
+clear: clean ## Alias for clean
 
 .PHONY: list
 list: ## List all make targets
-	@${MAKE} -pRrn : -f $(MAKEFILE_LIST) 2>/dev/null | awk -v RS= -F: '/^# File/,/^# Finished Make data base/ {if ($$1 !~ "^[#.]") {print $$1}}' | egrep -v -e '^[^[:alnum:]]' -e '^$@$$' | sort
+	@$(MAKE) -pRrn : -f $(MAKEFILE_LIST) 2>/dev/null | \
+	awk -v RS= -F: '/^# File/,/^# Finished Make data base/ { \
+		if ($$1 !~ "^[#.]") print $$1 \
+	}' | \
+	grep -v -E '^[^[:alnum:]_-]|^$$' | sort -u
 
 .PHONY: help
-.DEFAULT_GOAL := help
-help:
-	@grep -h -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
+help: ## Show available targets
+	@grep -h -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
+	awk 'BEGIN {FS = ":.*?## "}; \
+	{printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 # Variable outputting/exporting rules
-var-%: ; @echo $($*)
-varexport-%: ; @echo $*=$($*)
+.PHONY: var
+var-%:
+	@echo $($*)
+
+.PHONY: varexport
+varexport-%:
+	@echo $*=$($*)
