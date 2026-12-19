@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/kumo-go/kconfig/observe"
 	"github.com/kumo-go/status"
 )
 
@@ -225,7 +226,7 @@ func TestConfigManagerLoadConfigFileUsesOnLoad(t *testing.T) {
 }
 
 func TestConfigManagerLoadConfigFileUsesOnChange(t *testing.T) {
-	firstPath := writeManagerTestConfig(t, "name: first\n")
+	path := writeManagerTestConfig(t, "name: first\n")
 
 	trigger := &managerTestTrigger{
 		prefix: "test",
@@ -259,13 +260,19 @@ func TestConfigManagerLoadConfigFileUsesOnChange(t *testing.T) {
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
 
-	_, st := m.LoadConfigFile(firstPath)
+	// Initial load.
+	got, st := m.LoadConfigFile(path)
+	requireManagerStatusOK(t, st)
+	requireManagerString(t, got, "processed", "first")
+
+	// Subsequent updates must go through ReceiveItem.
+	st = m.ReceiveItem(observe.Item{
+		Standard:  m.observer.Standard(),
+		NewConfig: "name: second\n",
+	})
 	requireManagerStatusOK(t, st)
 
-	secondPath := writeManagerTestConfig(t, "name: second\n")
-
-	got, st := m.LoadConfigFile(secondPath)
-	requireManagerStatusOK(t, st)
+	got = m.OnlineConfig
 
 	if trigger.loadCalls != 1 {
 		t.Fatalf("OnLoad calls = %d, want 1", trigger.loadCalls)
@@ -277,6 +284,20 @@ func TestConfigManagerLoadConfigFileUsesOnChange(t *testing.T) {
 
 	requireManagerString(t, got, "previous", "first")
 	requireManagerString(t, got, "processed", "second")
+
+	// A manager must not be initialized with another configuration source.
+	secondPath := writeManagerTestConfig(t, "name: third\n")
+
+	got, st = m.LoadConfigFile(secondPath)
+	requireManagerStatusError(t, st)
+
+	if got != nil {
+		t.Fatal("expected nil configuration when loading a second source")
+	}
+
+	if trigger.loadCalls != 1 || trigger.updateCalls != 1 {
+		t.Fatal("triggers should not run when loading a second source")
+	}
 }
 
 func TestConfigManagerLoadConfigFileTriggerFailure(t *testing.T) {

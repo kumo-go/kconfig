@@ -19,6 +19,7 @@ package kconfig
 import (
 	"sync"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/kconfig/observe"
 	"github.com/kumo-go/status"
 )
@@ -195,13 +196,11 @@ func (m *ConfigManager) ReceiveItem(item observe.Item) status.Status {
 	return status.OkStatus()
 }
 
-// LoadConfigFile loads a configuration file and applies registered triggers.
+// LoadConfigFile loads a local configuration file through an Observer
+// and applies its initial configuration.
 func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 	m.loadMu.Lock()
 	defer m.loadMu.Unlock()
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
 
 	if path == "" {
 		return nil, status.InvalidArgumentErrorf(
@@ -215,6 +214,36 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 		)
 	}
 
+	// An Observer can only be assigned once.
+	m.observeMu.Lock()
+	defer m.observeMu.Unlock()
+
+	if m.observer != nil {
+		return nil, status.FailedPreconditionErrorf(
+			"observer has already been set",
+		)
+	}
+
+	// Resolve the configuration source identity.
+	id, err := identity.NewIdentity(path)
+	if err != nil {
+		return nil, status.InvalidArgumentWrap(
+			"invalid configuration identity",
+			err,
+		)
+	}
+
+	// Create and bootstrap the local file observer.
+	observer := observe.NewLocalFileObserver()
+
+	content, st := observer.Bootstrap(observe.Option{
+		Identity: *id,
+	})
+	if !st.Ok() {
+		return nil, st
+	}
+
+	// Parse the initial configuration content.
 	loadConf := m.Creator(path)
 	if loadConf == nil {
 		return nil, status.InternalErrorf(
@@ -222,15 +251,16 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 		)
 	}
 
-	if st := loadConf.LoadFile(path); !st.Ok() {
+	if st := loadConf.LoadString(content); !st.Ok() {
 		return nil, st
 	}
 
-	m.ObservedConfig = loadConf
+	// Apply the existing trigger processing.
+	m.mu.Lock()
+	defer m.mu.Unlock()
 
 	var (
 		result Config
-		st     status.Status
 	)
 
 	if m.OnlineConfig == nil {
@@ -249,7 +279,20 @@ func (m *ConfigManager) LoadConfigFile(path string) (Config, status.Status) {
 		)
 	}
 
+	// Commit the initial configuration to the observer only after
+	// parsing and trigger processing have succeeded.
+	st = observer.ApplyStandard(observe.Item{
+		Standard:  observer.Standard(),
+		NewConfig: content,
+	})
+	if !st.Ok() {
+		return nil, st
+	}
+
+	// Publish the successfully initialized configuration and observer.
+	m.ObservedConfig = loadConf
 	m.OnlineConfig = result
+	m.observer = observer
 
 	return result, status.OkStatus()
 }
