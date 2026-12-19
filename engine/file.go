@@ -93,16 +93,21 @@ func (v *Engine) findConfigFileOld() (string, status.Status) {
 func (v *Engine) searchInPath(in string) (filename string) {
 	v.logger.Debug("searching for config in path", "path", in)
 	for _, ext := range SupportedExts {
-		v.logger.Debug("checking if file exists", "file", filepath.Join(in, v.configName+"."+ext))
-		if b, _ := exists(v.fs, filepath.Join(in, v.configName+"."+ext)); b {
-			v.logger.Debug("found file", "file", filepath.Join(in, v.configName+"."+ext))
-			return filepath.Join(in, v.configName+"."+ext)
+		candidate := filepath.Join(in, v.configName+"."+ext)
+		v.logger.Debug("checking if file exists", "file", candidate)
+		if b, st := exists(v.fs, candidate); b {
+			v.logger.Debug("found file", "file", candidate)
+			return candidate
+		} else if !st.Ok() {
+			v.logger.Warn("failed to stat candidate config file", "file", candidate, "status", st.Error())
 		}
 	}
 
 	if v.configType != "" {
-		if b, _ := exists(v.fs, filepath.Join(in, v.configName)); b {
+		if b, st := exists(v.fs, filepath.Join(in, v.configName)); b {
 			return filepath.Join(in, v.configName)
+		} else if !st.Ok() {
+			v.logger.Warn("failed to stat candidate config file", "file", filepath.Join(in, v.configName), "status", st.Error())
 		}
 	}
 
@@ -110,13 +115,13 @@ func (v *Engine) searchInPath(in string) (filename string) {
 }
 
 // exists checks if file exists.
-func exists(fs afero.Fs, path string) (bool, error) {
+func exists(fs afero.Fs, path string) (bool, status.Status) {
 	stat, err := fs.Stat(path)
 	if err == nil {
-		return !stat.IsDir(), nil
+		return !stat.IsDir(), status.OkStatus()
 	}
 	if os.IsNotExist(err) {
-		return false, nil
+		return false, status.OkStatus()
 	}
-	return false, err
+	return false, status.InternalWrap(err.Error(), err)
 }

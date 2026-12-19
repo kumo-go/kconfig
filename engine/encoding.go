@@ -205,8 +205,8 @@ func (c iniCodec) Decode(data []byte, target map[string]any) status.Status {
 		}
 
 		if c.dotKeys {
-			if err := setINIDottedValue(target, fullKey, value); err != nil {
-				return status.InvalidArgumentWrap(fmt.Sprintf("line %d: %v", lineNumber, err), err)
+			if st := setINIDottedValue(target, fullKey, value); !st.Ok() {
+				return status.InvalidArgumentWrap(fmt.Sprintf("line %d: %s", lineNumber, st.Message()), st)
 			}
 		} else if section != "" {
 			sectionMap, ok := target[section].(map[string]any)
@@ -238,14 +238,14 @@ func decodeINIValue(value string) string {
 	return value
 }
 
-func setINIDottedValue(target map[string]any, key string, value any) error {
+func setINIDottedValue(target map[string]any, key string, value any) status.Status {
 	parts := strings.Split(key, ".")
 	current := target
 
 	for _, part := range parts[:len(parts)-1] {
 		part = strings.TrimSpace(part)
 		if part == "" {
-			return fmt.Errorf("invalid dotted key %q", key)
+			return status.InvalidArgumentErrorf("invalid dotted key %q", key)
 		}
 
 		next, ok := current[part].(map[string]any)
@@ -258,11 +258,11 @@ func setINIDottedValue(target map[string]any, key string, value any) error {
 
 	last := strings.TrimSpace(parts[len(parts)-1])
 	if last == "" {
-		return fmt.Errorf("invalid dotted key %q", key)
+		return status.InvalidArgumentErrorf("invalid dotted key %q", key)
 	}
 
 	current[last] = value
-	return nil
+	return status.OkStatus()
 }
 
 func (c iniCodec) Encode(values map[string]any) ([]byte, status.Status) {

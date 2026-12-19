@@ -94,7 +94,18 @@ type Config interface {
 	// SetString assigns a string value to key.
 	SetString(key string, v string)
 
+	// Observe starts watching path for changes. After each detected
+	// change the underlying configuration is reloaded and registered
+	// file-change callbacks are invoked.
 	Observe(path string) status.Status
+
+	// Unobserve stops watching and releases watcher resources.
+	Unobserve() status.Status
+
+	// OnFileChange registers cb as a file-change callback. Callbacks
+	// are invoked after a watched file changed and the configuration
+	// was reloaded. Register callbacks before calling Observe.
+	OnFileChange(cb func())
 }
 
 // ConfigHelper provides convenience methods for Config implementations.

@@ -8,6 +8,7 @@ package engine
 import (
 	"log/slog"
 	"os"
+	"sync"
 
 	"github.com/fsnotify/fsnotify"
 	mapstructure "github.com/go-viper/mapstructure/v2"
@@ -92,6 +93,16 @@ type Engine struct {
 	typeByDefValue bool
 
 	onConfigChange func(fsnotify.Event)
+
+	// Watch lifecycle state. watchSeqMu serializes start/stop sequences
+	// (WatchConfig/UnwatchConfig); watchMu guards the watcher fields
+	// themselves. The event loop (watchLoop) takes no locks and is
+	// joined by unwatchLocked while watchSeqMu is held.
+	watchSeqMu sync.Mutex
+	watchMu    sync.Mutex
+	watchStop  chan struct{} // closed to signal the event loop to exit
+	watchWG    sync.WaitGroup
+	watcher    *fsnotify.Watcher
 
 	logger *slog.Logger
 

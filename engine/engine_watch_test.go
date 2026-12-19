@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/stretchr/testify/assert"
@@ -34,7 +35,7 @@ func TestWatchFile(t *testing.T) {
 				wg.Done()
 			})
 		})
-		v.WatchConfig()
+		require.True(t, v.WatchConfig().Ok(), "expected WatchConfig to succeed")
 
 		err = os.WriteFile(configFile, []byte("foo: baz\n"), 0o640)
 		wg.Wait()
@@ -71,4 +72,94 @@ func TestWatchFile(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "baz", v.Get("foo"))
 	})
+}
+
+func TestWatchConfigStartError(t *testing.T) {
+	v := New()
+
+	// No config file configured: getConfigFile must fail and WatchConfig
+	// must report it instead of exiting the process.
+	st := v.WatchConfig()
+	require.False(t, st.Ok())
+	assert.True(t, st.IsNotFoundError())
+}
+
+func TestUnwatchConfig(t *testing.T) {
+	v, configFile := newEngineWithConfigFile(t)
+
+	changed := make(chan struct{}, 16)
+	v.OnConfigChange(func(_ fsnotify.Event) {
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+	})
+
+	require.True(t, v.WatchConfig().Ok())
+
+	// Stop the watcher, then rewrite the file.
+	require.True(t, v.UnwatchConfig().Ok())
+
+	err := os.WriteFile(configFile, []byte("foo: stopped\n"), 0o640)
+	require.NoError(t, err)
+
+	// Give the (already stopped) filesystem events a moment to prove the
+	// callback is not invoked anymore.
+	select {
+	case <-changed:
+		t.Fatal("callback invoked after UnwatchConfig")
+	case <-time.After(500 * time.Millisecond):
+	}
+
+	// A second stop must be a no-op.
+	require.True(t, v.UnwatchConfig().Ok())
+}
+
+func TestUnwatchConfigIdempotent(t *testing.T) {
+	v, _ := newEngineWithConfigFile(t)
+
+	require.True(t, v.UnwatchConfig().Ok())
+	require.True(t, v.UnwatchConfig().Ok())
+}
+
+func TestWatchConfigRestart(t *testing.T) {
+	v, configFile := newEngineWithConfigFile(t)
+
+	var (
+		mu      sync.Mutex
+		calls   int
+	)
+	v.OnConfigChange(func(_ fsnotify.Event) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+	})
+
+	// First watch round: one change.
+	require.True(t, v.WatchConfig().Ok())
+	require.NoError(t, os.WriteFile(configFile, []byte("foo: first\n"), 0o640))
+	require.Eventually(t, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return calls >= 1
+	}, 5*time.Second, 50*time.Millisecond, "first round callback not invoked")
+
+	// Restart: the old watcher must be stopped, no duplicate events.
+	require.True(t, v.WatchConfig().Ok())
+	require.NoError(t, os.WriteFile(configFile, []byte("foo: second\n"), 0o640))
+	require.Eventually(t, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return calls >= 2
+	}, 5*time.Second, 50*time.Millisecond, "second round callback not invoked")
+
+	// Exactly two callbacks in total: the old watcher delivered no
+	// duplicate events for the second write.
+	require.Eventually(t, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return calls == 2
+	}, 5*time.Second, 50*time.Millisecond, "duplicate callbacks detected")
+
+	require.True(t, v.UnwatchConfig().Ok())
 }

@@ -7,10 +7,12 @@ package engine
 
 import (
 	"encoding/csv"
-	"github.com/spf13/cast"
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/kumo-go/status"
+	"github.com/spf13/cast"
 )
 
 func (v *Engine) mergeWithEnvPrefix(in string) string {
@@ -431,13 +433,17 @@ func (v *Engine) find(lcaseKey string, flagDefault bool) any {
 	return nil
 }
 
-func readAsCSV(val string) ([]string, error) {
+func readAsCSV(val string) ([]string, status.Status) {
 	if val == "" {
-		return []string{}, nil
+		return []string{}, status.OkStatus()
 	}
 	stringReader := strings.NewReader(val)
 	csvReader := csv.NewReader(stringReader)
-	return csvReader.Read()
+	res, err := csvReader.Read()
+	if err != nil {
+		return nil, status.InternalWrap(err.Error(), err)
+	}
+	return res, status.OkStatus()
 }
 
 // mostly copied from pflag's implementation of this operation here https://github.com/spf13/pflag/blob/master/string_to_string.go#L79
