@@ -1,4 +1,4 @@
-package viper
+package engine
 
 import (
 	"strings"
@@ -17,7 +17,7 @@ const (
 
 func TestNestedOverrides(t *testing.T) {
 	assert := assert.New(t)
-	var v *Viper
+	var v *Engine
 
 	// Case 0: value overridden by a value
 	overrideDefault(assert, "tom", 10, "tom", 20) // "tom" is first given 10 as default value, then overridden by 20
@@ -74,11 +74,11 @@ func TestNestedOverrides(t *testing.T) {
 	}
 }
 
-func overrideDefault(assert *assert.Assertions, firstPath string, firstValue any, secondPath string, secondValue any) *Viper {
+func overrideDefault(assert *assert.Assertions, firstPath string, firstValue any, secondPath string, secondValue any) *Engine {
 	return overrideFromLayer(defaultLayer, assert, firstPath, firstValue, secondPath, secondValue)
 }
 
-func override(assert *assert.Assertions, firstPath string, firstValue any, secondPath string, secondValue any) *Viper {
+func override(assert *assert.Assertions, firstPath string, firstValue any, secondPath string, secondValue any) *Engine {
 	return overrideFromLayer(overrideLayer, assert, firstPath, firstValue, secondPath, secondValue)
 }
 
@@ -93,7 +93,7 @@ func override(assert *assert.Assertions, firstPath string, firstValue any, secon
 //
 // After each assignment, the value is checked, retrieved both by its full path
 // and by its key sequence (successive maps).
-func overrideFromLayer(l layer, assert *assert.Assertions, firstPath string, firstValue any, secondPath string, secondValue any) *Viper {
+func overrideFromLayer(l layer, assert *assert.Assertions, firstPath string, firstValue any, secondPath string, secondValue any) *Engine {
 	v := New()
 	firstKeys := strings.Split(firstPath, v.keyDelim)
 	if assert == nil ||
@@ -127,7 +127,7 @@ func overrideFromLayer(l layer, assert *assert.Assertions, firstPath string, fir
 
 // deepCheckValue checks that all given keys correspond to a valid path in the
 // configuration map of the given layer, and that the final value equals the one given.
-func deepCheckValue(assert *assert.Assertions, v *Viper, l layer, keys []string, value any) {
+func deepCheckValue(assert *assert.Assertions, v *Engine, l layer, keys []string, value any) {
 	if assert == nil || v == nil ||
 		len(keys) == 0 || keys[0] == "" {
 		return

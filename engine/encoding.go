@@ -1,4 +1,4 @@
-package viper
+package engine
 
 import (
 	"bufio"
@@ -15,12 +15,12 @@ import (
 	"github.com/kumo-go/kconfig/internal/encoding/yaml"
 )
 
-// Encoder encodes Viper's internal data structures into a byte representation.
+// Encoder encodes Engine's internal data structures into a byte representation.
 type Encoder interface {
 	Encode(v map[string]any) ([]byte, error)
 }
 
-// Decoder decodes the contents of a byte slice into Viper's internal data structures.
+// Decoder decodes the contents of a byte slice into Engine's internal data structures.
 type Decoder interface {
 	Decode(b []byte, v map[string]any) error
 }
@@ -49,7 +49,7 @@ type CodecRegistry interface {
 
 // WithEncoderRegistry sets a custom EncoderRegistry.
 func WithEncoderRegistry(r EncoderRegistry) Option {
-	return optionFunc(func(v *Viper) {
+	return optionFunc(func(v *Engine) {
 		if r != nil {
 			v.encoderRegistry = r
 		}
@@ -58,7 +58,7 @@ func WithEncoderRegistry(r EncoderRegistry) Option {
 
 // WithDecoderRegistry sets a custom DecoderRegistry.
 func WithDecoderRegistry(r DecoderRegistry) Option {
-	return optionFunc(func(v *Viper) {
+	return optionFunc(func(v *Engine) {
 		if r != nil {
 			v.decoderRegistry = r
 		}
@@ -67,7 +67,7 @@ func WithDecoderRegistry(r DecoderRegistry) Option {
 
 // WithCodecRegistry sets a custom CodecRegistry.
 func WithCodecRegistry(r CodecRegistry) Option {
-	return optionFunc(func(v *Viper) {
+	return optionFunc(func(v *Engine) {
 		if r != nil {
 			v.encoderRegistry = r
 			v.decoderRegistry = r

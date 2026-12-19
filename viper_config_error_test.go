@@ -3,11 +3,11 @@ package kconfig
 import (
 	"testing"
 
-	"github.com/kumo-go/kconfig/viper"
+	"github.com/kumo-go/kconfig/engine"
 )
 
 func TestViperConfigGetRawMissingKeyStatus(t *testing.T) {
-	cfg := newViperConfig(viper.New(), "test")
+	cfg := newViperConfig(engine.New(), "test")
 
 	_, st := cfg.GetRaw("missing")
 	if st.Ok() {
@@ -16,7 +16,7 @@ func TestViperConfigGetRawMissingKeyStatus(t *testing.T) {
 }
 
 func TestViperConfigGetIntInvalidValueStatus(t *testing.T) {
-	v := viper.New()
+	v := engine.New()
 	v.Set("server.port", "not-an-integer")
 
 	cfg := newViperConfig(v, "test")
@@ -28,7 +28,7 @@ func TestViperConfigGetIntInvalidValueStatus(t *testing.T) {
 }
 
 func TestViperConfigGetBoolInvalidValueStatus(t *testing.T) {
-	v := viper.New()
+	v := engine.New()
 	v.Set("server.enabled", "not-a-boolean")
 
 	cfg := newViperConfig(v, "test")
@@ -40,7 +40,7 @@ func TestViperConfigGetBoolInvalidValueStatus(t *testing.T) {
 }
 
 func TestViperConfigViewMissingKeyStatus(t *testing.T) {
-	cfg := newViperConfig(viper.New(), "test")
+	cfg := newViperConfig(engine.New(), "test")
 
 	_, st := cfg.View().GetRaw("missing")
 	if st.Ok() {

@@ -16,7 +16,7 @@ KEY=value
 const encoded = `KEY=value
 `
 
-// data is Viper's internal representation.
+// data is Engine's internal representation.
 var data = map[string]any{
 	"KEY": "value",
 }

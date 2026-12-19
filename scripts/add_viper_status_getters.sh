@@ -49,7 +49,7 @@ import (
 // getValueForConversion returns the effective raw value associated with key.
 // It deliberately avoids Get so that typeByDefValue cannot silently convert
 // the value before the strict conversion is performed.
-func (v *Viper) getValueForConversion(key string) (any, error) {
+func (v *Engine) getValueForConversion(key string) (any, error) {
 	value := v.find(strings.ToLower(key), true)
 	if value == nil {
 		return nil, fmt.Errorf("key %q not found", key)
@@ -60,7 +60,7 @@ func (v *Viper) getValueForConversion(key string) (any, error) {
 
 // GetStringE returns the value associated with key as a string.
 // It returns an error if the key does not exist or conversion fails.
-func (v *Viper) GetStringE(key string) (string, error) {
+func (v *Engine) GetStringE(key string) (string, error) {
 	value, err := v.getValueForConversion(key)
 	if err != nil {
 		return "", err
@@ -71,7 +71,7 @@ func (v *Viper) GetStringE(key string) (string, error) {
 
 // GetBoolE returns the value associated with key as a bool.
 // It returns an error if the key does not exist or conversion fails.
-func (v *Viper) GetBoolE(key string) (bool, error) {
+func (v *Engine) GetBoolE(key string) (bool, error) {
 	value, err := v.getValueForConversion(key)
 	if err != nil {
 		return false, err
@@ -82,7 +82,7 @@ func (v *Viper) GetBoolE(key string) (bool, error) {
 
 // GetIntE returns the value associated with key as an int.
 // It returns an error if the key does not exist or conversion fails.
-func (v *Viper) GetIntE(key string) (int, error) {
+func (v *Engine) GetIntE(key string) (int, error) {
 	value, err := v.getValueForConversion(key)
 	if err != nil {
 		return 0, err
@@ -93,7 +93,7 @@ func (v *Viper) GetIntE(key string) (int, error) {
 
 // GetFloat64E returns the value associated with key as a float64.
 // It returns an error if the key does not exist or conversion fails.
-func (v *Viper) GetFloat64E(key string) (float64, error) {
+func (v *Engine) GetFloat64E(key string) (float64, error) {
 	value, err := v.getValueForConversion(key)
 	if err != nil {
 		return 0, err
@@ -107,7 +107,7 @@ gofmt -w "$TARGET"
 
 echo "Added $TARGET"
 echo
-echo "Running Viper tests..."
+echo "Running Engine tests..."
 go test ./viper
 
 echo

@@ -184,7 +184,7 @@ source_path.write_text(source)
 print("Updated GetRaw isolation.")
 print("Updated cloneConfigValue for named maps and slices.")
 print("Updated Observe file validation.")
-print("Fixed Viper test imports.")
+print("Fixed Engine test imports.")
 
 files = [
     "viper_config.go",

@@ -45,7 +45,7 @@ source = replace_method(
 }"""
 )
 
-# 2. Dump through an independent Viper instance.
+# 2. Dump through an independent Engine instance.
 source = replace_method(
     source,
     "c *viperConfigView",

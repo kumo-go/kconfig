@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/kumo-go/kconfig/viper"
+	"github.com/kumo-go/kconfig/engine"
 )
 
 func TestViperConfigObserveValidFile(t *testing.T) {
@@ -14,14 +14,14 @@ func TestViperConfigObserveValidFile(t *testing.T) {
 		t.Fatalf("write config file: %v", err)
 	}
 
-	cfg := newViperConfig(viper.New(), "test")
+	cfg := newViperConfig(engine.New(), "test")
 	requireOK(t, cfg.Observe(path))
 }
 
 func TestViperConfigObserveMissingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.yaml")
 
-	cfg := newViperConfig(viper.New(), "test")
+	cfg := newViperConfig(engine.New(), "test")
 	st := cfg.Observe(path)
 
 	if st.Ok() {

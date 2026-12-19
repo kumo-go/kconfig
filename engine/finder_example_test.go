@@ -1,12 +1,11 @@
-package viper_test
+package engine_test
 
 import (
 	"fmt"
 
+	"github.com/kumo-go/kconfig/engine"
 	"github.com/sagikazarmark/locafero"
 	"github.com/spf13/afero"
-
-	"github.com/kumo-go/kconfig/viper"
 )
 
 func ExampleFinder() {
@@ -23,11 +22,11 @@ func ExampleFinder() {
 
 	finder := locafero.Finder{
 		Paths: []string{"/home/user"},
-		Names: locafero.NameWithExtensions("myapp", viper.SupportedExts...),
+		Names: locafero.NameWithExtensions("myapp", engine.SupportedExts...),
 		Type:  locafero.FileTypeFile, // This is important!
 	}
 
-	v := viper.NewWithOptions(viper.WithFinder(finder))
+	v := engine.NewWithOptions(engine.WithFinder(finder))
 	v.SetFs(fs)
 	v.ReadInConfig()
 
@@ -49,10 +48,10 @@ func ExampleFinders() {
 	fs.Create("/etc/myapp/config.yaml")
 
 	// Combine multiple finders to search for files in multiple locations with different criteria
-	finder := viper.Finders(
+	finder := engine.Finders(
 		locafero.Finder{
 			Paths: []string{"/home/user"},
-			Names: locafero.NameWithExtensions("myapp", viper.SupportedExts...),
+			Names: locafero.NameWithExtensions("myapp", engine.SupportedExts...),
 			Type:  locafero.FileTypeFile, // This is important!
 		},
 		locafero.Finder{
@@ -62,7 +61,7 @@ func ExampleFinders() {
 		},
 	)
 
-	v := viper.NewWithOptions(viper.WithFinder(finder))
+	v := engine.NewWithOptions(engine.WithFinder(finder))
 	v.SetFs(fs)
 	v.ReadInConfig()
 

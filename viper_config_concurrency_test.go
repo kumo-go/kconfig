@@ -5,11 +5,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/kumo-go/kconfig/viper"
+	"github.com/kumo-go/kconfig/engine"
 )
 
 func TestViperConfigConcurrentReadOnlyAccess(t *testing.T) {
-	v := viper.New()
+	v := engine.New()
 	v.Set("server.host", "localhost")
 	v.Set("server.port", 8080)
 	v.Set("server.enabled", true)

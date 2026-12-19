@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/kumo-go/kconfig/viper"
+	"github.com/kumo-go/kconfig/engine"
 )
 
 func TestNewViperConfig(t *testing.T) {
@@ -639,7 +639,7 @@ func TestViperConfigViewSubIndependentCopy(t *testing.T) {
 }
 
 func TestViperConfigViewCloneNestedValues(t *testing.T) {
-	v := viper.New()
+	v := engine.New()
 	v.Set("options", map[string]any{
 		"name":   "original",
 		"nested": map[string]any{"value": "original"},
@@ -682,7 +682,7 @@ func TestViperConfigViewCloneNestedValues(t *testing.T) {
 }
 
 func TestViperConfigViewDump(t *testing.T) {
-	v := viper.New()
+	v := engine.New()
 	v.Set("server", map[string]any{
 		"host": "localhost",
 		"port": 8080,

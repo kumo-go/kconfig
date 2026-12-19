@@ -1,5 +1,5 @@
 {
-  description = "Viper";
+  description = "Engine";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";

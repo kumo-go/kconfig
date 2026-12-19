@@ -1,4 +1,4 @@
-package viper
+package engine
 
 import (
 	"fmt"
@@ -9,15 +9,15 @@ import (
 	"github.com/spf13/afero"
 )
 
-// ExperimentalFinder tells Viper to use the new Finder interface for finding configuration files.
+// ExperimentalFinder tells Engine to use the new Finder interface for finding configuration files.
 func ExperimentalFinder() Option {
-	return optionFunc(func(v *Viper) {
+	return optionFunc(func(v *Engine) {
 		v.experimentalFinder = true
 	})
 }
 
 // Search for a config file.
-func (v *Viper) findConfigFile() (string, error) {
+func (v *Engine) findConfigFile() (string, error) {
 	finder := v.finder
 
 	if finder == nil && v.experimentalFinder {
@@ -43,7 +43,7 @@ func (v *Viper) findConfigFile() (string, error) {
 	return v.findConfigFileOld()
 }
 
-func (v *Viper) findConfigFileWithFinder(finder Finder) (string, error) {
+func (v *Engine) findConfigFileWithFinder(finder Finder) (string, error) {
 	results, err := finder.Find(v.fs)
 	if err != nil {
 		return "", err
@@ -60,7 +60,7 @@ func (v *Viper) findConfigFileWithFinder(finder Finder) (string, error) {
 
 // Search all configPaths for any config file.
 // Returns the first path that exists (and is a config file).
-func (v *Viper) findConfigFileOld() (string, error) {
+func (v *Engine) findConfigFileOld() (string, error) {
 	v.logger.Info("searching for config in paths", "paths", v.configPaths)
 
 	for _, cp := range v.configPaths {
@@ -72,7 +72,7 @@ func (v *Viper) findConfigFileOld() (string, error) {
 	return "", ConfigFileNotFoundError{v.configName, fmt.Sprintf("%s", v.configPaths)}
 }
 
-func (v *Viper) searchInPath(in string) (filename string) {
+func (v *Engine) searchInPath(in string) (filename string) {
 	v.logger.Debug("searching for config in path", "path", in)
 	for _, ext := range SupportedExts {
 		v.logger.Debug("checking if file exists", "file", filepath.Join(in, v.configName+"."+ext))

@@ -40,7 +40,7 @@ key = 'value'
 list = ['item1', 'item2', 'item3']
 `
 
-// data is Viper's internal representation.
+// data is Engine's internal representation.
 var data = map[string]any{
 	"key": "value",
 	"list": []any{

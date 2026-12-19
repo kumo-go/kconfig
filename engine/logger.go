@@ -1,4 +1,4 @@
-package viper
+package engine
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 
 // WithLogger sets a custom logger.
 func WithLogger(l *slog.Logger) Option {
-	return optionFunc(func(v *Viper) {
+	return optionFunc(func(v *Engine) {
 		v.logger = l
 	})
 }

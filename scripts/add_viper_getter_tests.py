@@ -31,11 +31,11 @@ def main() -> None:
     )
 
     for method in methods:
-        if not re.search(r"func\s+\(v\s+\*Viper\)\s+" + method + r"\s*\(", implementation):
+        if not re.search(r"func\s+\(v\s+\*Engine\)\s+" + method + r"\s*\(", implementation):
             raise RuntimeError(f"Missing implementation: {method}")
 
     if '"github.com/kumo-go/status"' in implementation:
-        raise RuntimeError("Viper implementation must not depend on Kumo Status")
+        raise RuntimeError("Engine implementation must not depend on Kumo Status")
 
     if target.exists():
         raise RuntimeError(
@@ -226,14 +226,14 @@ func TestGetEMissingKeys(t *testing.T) {
         check=True,
     )
 
-    print("Running Viper tests...")
+    print("Running Engine tests...")
     subprocess.run(
         ["go", "test", "./viper"],
         cwd=root,
         check=True,
     )
 
-    print("All Viper getter tests passed.")
+    print("All Engine getter tests passed.")
 
 
 if __name__ == "__main__":

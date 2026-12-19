@@ -3,7 +3,7 @@
 // Use of this source code is governed by an MIT-style
 // license that can be found in the LICENSE file.
 
-// Viper is an application configuration system.
+// Engine is an application configuration system.
 // It believes that applications can be configured a variety of ways
 // via flags, ENVIRONMENT variables, configuration files retrieved
 // from the file system, or a remote key/value store.
@@ -17,7 +17,7 @@
 // key/value store
 // default
 
-package viper
+package engine
 
 import (
 	"bytes"
@@ -54,7 +54,7 @@ func (e ConfigMarshalError) Error() string {
 	return fmt.Sprintf("While marshaling config: %s", e.err.Error())
 }
 
-var v *Viper
+var v *Engine
 
 func init() {
 	v = New()
@@ -104,7 +104,7 @@ func DecodeHook(hook mapstructure.DecodeHookFunc) DecoderConfigOption {
 	}
 }
 
-// Viper is a prioritized configuration registry. It
+// Engine is a prioritized configuration registry. It
 // maintains a set of configuration sources, fetches
 // values to populate those, and provides them according
 // to the source's priority.
@@ -140,7 +140,7 @@ func DecodeHook(hook mapstructure.DecodeHookFunc) DecoderConfigOption {
 //	}
 //
 // Note: Vipers are not safe for concurrent Get() and Set() operations.
-type Viper struct {
+type Engine struct {
 	// Delimiter that separates a list of keys
 	// used to access a nested value in one go
 	keyDelim string
@@ -190,9 +190,9 @@ type Viper struct {
 	experimentalBindStruct bool
 }
 
-// New returns an initialized Viper instance.
-func New() *Viper {
-	v := new(Viper)
+// New returns an initialized Engine instance.
+func New() *Engine {
+	v := new(Engine)
 	v.keyDelim = "."
 	v.configName = "config"
 	v.configPermissions = os.FileMode(0o644)
@@ -219,24 +219,24 @@ func New() *Viper {
 	return v
 }
 
-// Option configures Viper using the functional options paradigm popularized by Rob Pike and Dave Cheney.
+// Option configures Engine using the functional options paradigm popularized by Rob Pike and Dave Cheney.
 // If you're unfamiliar with this style,
 // see https://commandcenter.blogspot.com/2014/01/self-referential-functions-and-design.html and
 // https://dave.cheney.net/2014/10/17/functional-options-for-friendly-apis.
 type Option interface {
-	apply(v *Viper)
+	apply(v *Engine)
 }
 
-type optionFunc func(v *Viper)
+type optionFunc func(v *Engine)
 
-func (fn optionFunc) apply(v *Viper) {
+func (fn optionFunc) apply(v *Engine) {
 	fn(v)
 }
 
 // KeyDelimiter sets the delimiter used for determining key parts.
 // By default it's value is ".".
 func KeyDelimiter(d string) Option {
-	return optionFunc(func(v *Viper) {
+	return optionFunc(func(v *Engine) {
 		v.keyDelim = d
 	})
 }
@@ -249,7 +249,7 @@ type StringReplacer interface {
 
 // EnvKeyReplacer sets a replacer used for mapping environment variables to internal keys.
 func EnvKeyReplacer(r StringReplacer) Option {
-	return optionFunc(func(v *Viper) {
+	return optionFunc(func(v *Engine) {
 		if r == nil {
 			return
 		}
@@ -260,7 +260,7 @@ func EnvKeyReplacer(r StringReplacer) Option {
 
 // WithDecodeHook sets a default decode hook for mapstructure.
 func WithDecodeHook(h mapstructure.DecodeHookFunc) Option {
-	return optionFunc(func(v *Viper) {
+	return optionFunc(func(v *Engine) {
 		if h == nil {
 			return
 		}
@@ -269,8 +269,8 @@ func WithDecodeHook(h mapstructure.DecodeHookFunc) Option {
 	})
 }
 
-// NewWithOptions creates a new Viper instance.
-func NewWithOptions(opts ...Option) *Viper {
+// NewWithOptions creates a new Engine instance.
+func NewWithOptions(opts ...Option) *Engine {
 	v := New()
 
 	for _, opt := range opts {
@@ -280,10 +280,10 @@ func NewWithOptions(opts ...Option) *Viper {
 	return v
 }
 
-// SetOptions sets the options on the global Viper instance.
+// SetOptions sets the options on the global Engine instance.
 //
 // Be careful when using this function: subsequent calls may override options you set.
-// It's always better to use a local Viper instance.
+// It's always better to use a local Engine instance.
 func SetOptions(opts ...Option) {
 	for _, opt := range opts {
 		opt.apply(v)
@@ -317,7 +317,7 @@ var SupportedExts = []string{
 func OnConfigChange(run func(in fsnotify.Event)) { v.OnConfigChange(run) }
 
 // OnConfigChange sets the event handler that is called when a config file changes.
-func (v *Viper) OnConfigChange(run func(in fsnotify.Event)) {
+func (v *Engine) OnConfigChange(run func(in fsnotify.Event)) {
 	v.onConfigChange = run
 }
 
@@ -325,7 +325,7 @@ func (v *Viper) OnConfigChange(run func(in fsnotify.Event)) {
 func WatchConfig() { v.WatchConfig() }
 
 // WatchConfig starts watching a config file for changes.
-func (v *Viper) WatchConfig() {
+func (v *Engine) WatchConfig() {
 	initWG := sync.WaitGroup{}
 	initWG.Add(1)
 	go func() {
@@ -399,10 +399,10 @@ func (v *Viper) WatchConfig() {
 }
 
 // SetConfigFile explicitly defines the path, name and extension of the config file.
-// Viper will use this and not check any of the config paths.
+// Engine will use this and not check any of the config paths.
 func SetConfigFile(in string) { v.SetConfigFile(in) }
 
-func (v *Viper) SetConfigFile(in string) {
+func (v *Engine) SetConfigFile(in string) {
 	if in != "" {
 		v.configFile = in
 	}
@@ -413,7 +413,7 @@ func (v *Viper) SetConfigFile(in string) {
 // variables that start with "SPF_".
 func SetEnvPrefix(in string) { v.SetEnvPrefix(in) }
 
-func (v *Viper) SetEnvPrefix(in string) {
+func (v *Engine) SetEnvPrefix(in string) {
 	if in != "" {
 		v.envPrefix = in
 	}
@@ -421,11 +421,11 @@ func (v *Viper) SetEnvPrefix(in string) {
 
 func GetEnvPrefix() string { return v.GetEnvPrefix() }
 
-func (v *Viper) GetEnvPrefix() string {
+func (v *Engine) GetEnvPrefix() string {
 	return v.envPrefix
 }
 
-func (v *Viper) mergeWithEnvPrefix(in string) string {
+func (v *Engine) mergeWithEnvPrefix(in string) string {
 	if v.envPrefix != "" {
 		return strings.ToUpper(v.envPrefix + "_" + in)
 	}
@@ -433,12 +433,12 @@ func (v *Viper) mergeWithEnvPrefix(in string) string {
 	return strings.ToUpper(in)
 }
 
-// AllowEmptyEnv tells Viper to consider set,
+// AllowEmptyEnv tells Engine to consider set,
 // but empty environment variables as valid values instead of falling back.
 // For backward compatibility reasons this is false by default.
 func AllowEmptyEnv(allowEmptyEnv bool) { v.AllowEmptyEnv(allowEmptyEnv) }
 
-func (v *Viper) AllowEmptyEnv(allowEmptyEnv bool) {
+func (v *Engine) AllowEmptyEnv(allowEmptyEnv bool) {
 	v.allowEmptyEnv = allowEmptyEnv
 }
 
@@ -449,7 +449,7 @@ func (v *Viper) AllowEmptyEnv(allowEmptyEnv bool) {
 // getEnv is a wrapper around os.Getenv which replaces characters in the original
 // key. This allows env vars which have different keys than the config object
 // keys.
-func (v *Viper) getEnv(key string) (string, bool) {
+func (v *Engine) getEnv(key string) (string, bool) {
 	if v.envKeyReplacer != nil {
 		key = v.envKeyReplacer.Replace(key)
 	}
@@ -460,14 +460,14 @@ func (v *Viper) getEnv(key string) (string, bool) {
 }
 
 // ConfigFileUsed returns the file used to populate the config registry.
-func ConfigFileUsed() string            { return v.ConfigFileUsed() }
-func (v *Viper) ConfigFileUsed() string { return v.configFile }
+func ConfigFileUsed() string             { return v.ConfigFileUsed() }
+func (v *Engine) ConfigFileUsed() string { return v.configFile }
 
-// AddConfigPath adds a path for Viper to search for the config file in.
+// AddConfigPath adds a path for Engine to search for the config file in.
 // Can be called multiple times to define multiple search paths.
 func AddConfigPath(in string) { v.AddConfigPath(in) }
 
-func (v *Viper) AddConfigPath(in string) {
+func (v *Engine) AddConfigPath(in string) {
 	if v.finder != nil {
 		v.logger.Warn("ineffective call to function: custom finder takes precedence", slog.String("function", "AddConfigPath"))
 	}
@@ -485,7 +485,7 @@ func (v *Viper) AddConfigPath(in string) {
 // searchMap recursively searches for a value for path in source map.
 // Returns nil if not found.
 // Note: This assumes that the path entries and map keys are lower cased.
-func (v *Viper) searchMap(source map[string]any, path []string) any {
+func (v *Engine) searchMap(source map[string]any, path []string) any {
 	if len(path) == 0 {
 		return source
 	}
@@ -524,7 +524,7 @@ func (v *Viper) searchMap(source map[string]any, path []string) any {
 // in their keys).
 //
 // Note: This assumes that the path entries and map keys are lower cased.
-func (v *Viper) searchIndexableWithPathPrefixes(source any, path []string) any {
+func (v *Engine) searchIndexableWithPathPrefixes(source any, path []string) any {
 	if len(path) == 0 {
 		return source
 	}
@@ -553,7 +553,7 @@ func (v *Viper) searchIndexableWithPathPrefixes(source any, path []string) any {
 //
 // This function is part of the searchIndexableWithPathPrefixes recurring search and
 // should not be called directly from functions other than searchIndexableWithPathPrefixes.
-func (v *Viper) searchSliceWithPathPrefixes(
+func (v *Engine) searchSliceWithPathPrefixes(
 	sourceSlice []any,
 	prefixKey string,
 	pathIndex int,
@@ -589,7 +589,7 @@ func (v *Viper) searchSliceWithPathPrefixes(
 //
 // This function is part of the searchIndexableWithPathPrefixes recurring search and
 // should not be called directly from functions other than searchIndexableWithPathPrefixes.
-func (v *Viper) searchMapWithPathPrefixes(
+func (v *Engine) searchMapWithPathPrefixes(
 	sourceMap map[string]any,
 	prefixKey string,
 	pathIndex int,
@@ -624,7 +624,7 @@ func (v *Viper) searchMapWithPathPrefixes(
 // e.g., if "foo.bar" has a value in the given map, it “shadows”
 //
 //	"foo.bar.baz" in a lower-priority map
-func (v *Viper) isPathShadowedInDeepMap(path []string, m map[string]any) string {
+func (v *Engine) isPathShadowedInDeepMap(path []string, m map[string]any) string {
 	var parentVal any
 	for i := 1; i < len(path); i++ {
 		parentVal = v.searchMap(m, path[0:i])
@@ -650,7 +650,7 @@ func (v *Viper) isPathShadowedInDeepMap(path []string, m map[string]any) string 
 // e.g., if "foo.bar" has a value in the given map, it “shadows”
 //
 //	"foo.bar.baz" in a lower-priority map
-func (v *Viper) isPathShadowedInFlatMap(path []string, mi any) string {
+func (v *Engine) isPathShadowedInFlatMap(path []string, mi any) string {
 	// unify input map
 	var m map[string]interface{}
 	switch miv := mi.(type) {
@@ -678,7 +678,7 @@ func (v *Viper) isPathShadowedInFlatMap(path []string, mi any) string {
 // e.g., if "foo.bar" has a value in the environment, it “shadows”
 //
 //	"foo.bar.baz" in a lower-priority map
-func (v *Viper) isPathShadowedInAutoEnv(path []string) string {
+func (v *Engine) isPathShadowedInAutoEnv(path []string) string {
 	var parentKey string
 	for i := 1; i < len(path); i++ {
 		parentKey = strings.Join(path[0:i], v.keyDelim)
@@ -705,25 +705,25 @@ func (v *Viper) isPathShadowedInAutoEnv(path []string) string {
 //	"a b c"
 func SetTypeByDefaultValue(enable bool) { v.SetTypeByDefaultValue(enable) }
 
-func (v *Viper) SetTypeByDefaultValue(enable bool) {
+func (v *Engine) SetTypeByDefaultValue(enable bool) {
 	v.typeByDefValue = enable
 }
 
-// GetViper gets the global Viper instance.
-func GetViper() *Viper {
+// GetViper gets the global Engine instance.
+func GetViper() *Engine {
 	return v
 }
 
 // Get can retrieve any value given the key to use.
 // Get is case-insensitive for a key.
 // Get has the behavior of returning the value associated with the first
-// place from where it is set. Viper will check in the following order:
+// place from where it is set. Engine will check in the following order:
 // override, flag, env, config file, key/value store, default
 //
 // Get returns an interface. For a specific value use one of the Get____ methods.
 func Get(key string) any { return v.Get(key) }
 
-func (v *Viper) Get(key string) any {
+func (v *Engine) Get(key string) any {
 	lcaseKey := strings.ToLower(key)
 	val := v.find(lcaseKey, true)
 	if val == nil {
@@ -772,11 +772,11 @@ func (v *Viper) Get(key string) any {
 	return val
 }
 
-// Sub returns new Viper instance representing a sub tree of this instance.
+// Sub returns new Engine instance representing a sub tree of this instance.
 // Sub is case-insensitive for a key.
-func Sub(key string) *Viper { return v.Sub(key) }
+func Sub(key string) *Engine { return v.Sub(key) }
 
-func (v *Viper) Sub(key string) *Viper {
+func (v *Engine) Sub(key string) *Engine {
 	subv := New()
 	data := v.Get(key)
 	if data == nil {
@@ -799,126 +799,126 @@ func (v *Viper) Sub(key string) *Viper {
 // GetString returns the value associated with the key as a string.
 func GetString(key string) string { return v.GetString(key) }
 
-func (v *Viper) GetString(key string) string {
+func (v *Engine) GetString(key string) string {
 	return cast.ToString(v.Get(key))
 }
 
 // GetBool returns the value associated with the key as a boolean.
 func GetBool(key string) bool { return v.GetBool(key) }
 
-func (v *Viper) GetBool(key string) bool {
+func (v *Engine) GetBool(key string) bool {
 	return cast.ToBool(v.Get(key))
 }
 
 // GetInt returns the value associated with the key as an integer.
 func GetInt(key string) int { return v.GetInt(key) }
 
-func (v *Viper) GetInt(key string) int {
+func (v *Engine) GetInt(key string) int {
 	return cast.ToInt(v.Get(key))
 }
 
 // GetInt32 returns the value associated with the key as an integer.
 func GetInt32(key string) int32 { return v.GetInt32(key) }
 
-func (v *Viper) GetInt32(key string) int32 {
+func (v *Engine) GetInt32(key string) int32 {
 	return cast.ToInt32(v.Get(key))
 }
 
 // GetInt64 returns the value associated with the key as an integer.
 func GetInt64(key string) int64 { return v.GetInt64(key) }
 
-func (v *Viper) GetInt64(key string) int64 {
+func (v *Engine) GetInt64(key string) int64 {
 	return cast.ToInt64(v.Get(key))
 }
 
 // GetUint8 returns the value associated with the key as an unsigned integer.
 func GetUint8(key string) uint8 { return v.GetUint8(key) }
 
-func (v *Viper) GetUint8(key string) uint8 {
+func (v *Engine) GetUint8(key string) uint8 {
 	return cast.ToUint8(v.Get(key))
 }
 
 // GetUint returns the value associated with the key as an unsigned integer.
 func GetUint(key string) uint { return v.GetUint(key) }
 
-func (v *Viper) GetUint(key string) uint {
+func (v *Engine) GetUint(key string) uint {
 	return cast.ToUint(v.Get(key))
 }
 
 // GetUint16 returns the value associated with the key as an unsigned integer.
 func GetUint16(key string) uint16 { return v.GetUint16(key) }
 
-func (v *Viper) GetUint16(key string) uint16 {
+func (v *Engine) GetUint16(key string) uint16 {
 	return cast.ToUint16(v.Get(key))
 }
 
 // GetUint32 returns the value associated with the key as an unsigned integer.
 func GetUint32(key string) uint32 { return v.GetUint32(key) }
 
-func (v *Viper) GetUint32(key string) uint32 {
+func (v *Engine) GetUint32(key string) uint32 {
 	return cast.ToUint32(v.Get(key))
 }
 
 // GetUint64 returns the value associated with the key as an unsigned integer.
 func GetUint64(key string) uint64 { return v.GetUint64(key) }
 
-func (v *Viper) GetUint64(key string) uint64 {
+func (v *Engine) GetUint64(key string) uint64 {
 	return cast.ToUint64(v.Get(key))
 }
 
 // GetFloat64 returns the value associated with the key as a float64.
 func GetFloat64(key string) float64 { return v.GetFloat64(key) }
 
-func (v *Viper) GetFloat64(key string) float64 {
+func (v *Engine) GetFloat64(key string) float64 {
 	return cast.ToFloat64(v.Get(key))
 }
 
 // GetTime returns the value associated with the key as time.
 func GetTime(key string) time.Time { return v.GetTime(key) }
 
-func (v *Viper) GetTime(key string) time.Time {
+func (v *Engine) GetTime(key string) time.Time {
 	return cast.ToTime(v.Get(key))
 }
 
 // GetDuration returns the value associated with the key as a duration.
 func GetDuration(key string) time.Duration { return v.GetDuration(key) }
 
-func (v *Viper) GetDuration(key string) time.Duration {
+func (v *Engine) GetDuration(key string) time.Duration {
 	return cast.ToDuration(v.Get(key))
 }
 
 // GetIntSlice returns the value associated with the key as a slice of int values.
 func GetIntSlice(key string) []int { return v.GetIntSlice(key) }
 
-func (v *Viper) GetIntSlice(key string) []int {
+func (v *Engine) GetIntSlice(key string) []int {
 	return cast.ToIntSlice(v.Get(key))
 }
 
 // GetStringSlice returns the value associated with the key as a slice of strings.
 func GetStringSlice(key string) []string { return v.GetStringSlice(key) }
 
-func (v *Viper) GetStringSlice(key string) []string {
+func (v *Engine) GetStringSlice(key string) []string {
 	return cast.ToStringSlice(v.Get(key))
 }
 
 // GetStringMap returns the value associated with the key as a map of interfaces.
 func GetStringMap(key string) map[string]any { return v.GetStringMap(key) }
 
-func (v *Viper) GetStringMap(key string) map[string]any {
+func (v *Engine) GetStringMap(key string) map[string]any {
 	return cast.ToStringMap(v.Get(key))
 }
 
 // GetStringMapString returns the value associated with the key as a map of strings.
 func GetStringMapString(key string) map[string]string { return v.GetStringMapString(key) }
 
-func (v *Viper) GetStringMapString(key string) map[string]string {
+func (v *Engine) GetStringMapString(key string) map[string]string {
 	return cast.ToStringMapString(v.Get(key))
 }
 
 // GetStringMapStringSlice returns the value associated with the key as a map to a slice of strings.
 func GetStringMapStringSlice(key string) map[string][]string { return v.GetStringMapStringSlice(key) }
 
-func (v *Viper) GetStringMapStringSlice(key string) map[string][]string {
+func (v *Engine) GetStringMapStringSlice(key string) map[string][]string {
 	return cast.ToStringMapStringSlice(v.Get(key))
 }
 
@@ -926,7 +926,7 @@ func (v *Viper) GetStringMapStringSlice(key string) map[string][]string {
 // in bytes.
 func GetSizeInBytes(key string) uint { return v.GetSizeInBytes(key) }
 
-func (v *Viper) GetSizeInBytes(key string) uint {
+func (v *Engine) GetSizeInBytes(key string) uint {
 	sizeStr := cast.ToString(v.Get(key))
 	return parseSizeInBytes(sizeStr)
 }
@@ -936,7 +936,7 @@ func UnmarshalKey(key string, rawVal any, opts ...DecoderConfigOption) error {
 	return v.UnmarshalKey(key, rawVal, opts...)
 }
 
-func (v *Viper) UnmarshalKey(key string, rawVal any, opts ...DecoderConfigOption) error {
+func (v *Engine) UnmarshalKey(key string, rawVal any, opts ...DecoderConfigOption) error {
 	return decode(v.Get(key), v.defaultDecoderConfig(rawVal, opts...))
 }
 
@@ -946,7 +946,7 @@ func Unmarshal(rawVal any, opts ...DecoderConfigOption) error {
 	return v.Unmarshal(rawVal, opts...)
 }
 
-func (v *Viper) Unmarshal(rawVal any, opts ...DecoderConfigOption) error {
+func (v *Engine) Unmarshal(rawVal any, opts ...DecoderConfigOption) error {
 	keys := v.AllKeys()
 
 	if v.experimentalBindStruct {
@@ -963,7 +963,7 @@ func (v *Viper) Unmarshal(rawVal any, opts ...DecoderConfigOption) error {
 	return decode(v.getSettings(keys), v.defaultDecoderConfig(rawVal, opts...))
 }
 
-func (v *Viper) decodeStructKeys(input any, opts ...DecoderConfigOption) ([]string, error) {
+func (v *Engine) decodeStructKeys(input any, opts ...DecoderConfigOption) ([]string, error) {
 	var structKeyMap map[string]any
 
 	err := decode(input, v.defaultDecoderConfig(&structKeyMap, opts...))
@@ -983,7 +983,7 @@ func (v *Viper) decodeStructKeys(input any, opts ...DecoderConfigOption) ([]stri
 
 // defaultDecoderConfig returns default mapstructure.DecoderConfig with support
 // of time.Duration values & string slices.
-func (v *Viper) defaultDecoderConfig(output any, opts ...DecoderConfigOption) *mapstructure.DecoderConfig {
+func (v *Engine) defaultDecoderConfig(output any, opts ...DecoderConfigOption) *mapstructure.DecoderConfig {
 	decodeHook := v.decodeHook
 	if decodeHook == nil {
 		decodeHook = mapstructure.ComposeDecodeHookFunc(
@@ -1046,7 +1046,7 @@ func UnmarshalExact(rawVal any, opts ...DecoderConfigOption) error {
 	return v.UnmarshalExact(rawVal, opts...)
 }
 
-func (v *Viper) UnmarshalExact(rawVal any, opts ...DecoderConfigOption) error {
+func (v *Engine) UnmarshalExact(rawVal any, opts ...DecoderConfigOption) error {
 	config := v.defaultDecoderConfig(rawVal, opts...)
 	config.ErrorUnused = true
 
@@ -1070,7 +1070,7 @@ func (v *Viper) UnmarshalExact(rawVal any, opts ...DecoderConfigOption) error {
 // name as the config key.
 func BindPFlags(flags *pflag.FlagSet) error { return v.BindPFlags(flags) }
 
-func (v *Viper) BindPFlags(flags *pflag.FlagSet) error {
+func (v *Engine) BindPFlags(flags *pflag.FlagSet) error {
 	return v.BindFlagValues(pflagValueSet{flags})
 }
 
@@ -1078,10 +1078,10 @@ func (v *Viper) BindPFlags(flags *pflag.FlagSet) error {
 // Example (where serverCmd is a Cobra instance):
 //
 //	serverCmd.Flags().Int("port", 1138, "Port to run Application server on")
-//	Viper.BindPFlag("port", serverCmd.Flags().Lookup("port"))
+//	Engine.BindPFlag("port", serverCmd.Flags().Lookup("port"))
 func BindPFlag(key string, flag *pflag.Flag) error { return v.BindPFlag(key, flag) }
 
-func (v *Viper) BindPFlag(key string, flag *pflag.Flag) error {
+func (v *Engine) BindPFlag(key string, flag *pflag.Flag) error {
 	if flag == nil {
 		return fmt.Errorf("flag for %q is nil", key)
 	}
@@ -1092,7 +1092,7 @@ func (v *Viper) BindPFlag(key string, flag *pflag.Flag) error {
 // name as the config key.
 func BindFlagValues(flags FlagValueSet) error { return v.BindFlagValues(flags) }
 
-func (v *Viper) BindFlagValues(flags FlagValueSet) (err error) {
+func (v *Engine) BindFlagValues(flags FlagValueSet) (err error) {
 	flags.VisitAll(func(flag FlagValue) {
 		if err = v.BindFlagValue(flag.Name(), flag); err != nil {
 			return
@@ -1104,7 +1104,7 @@ func (v *Viper) BindFlagValues(flags FlagValueSet) (err error) {
 // BindFlagValue binds a specific key to a FlagValue.
 func BindFlagValue(key string, flag FlagValue) error { return v.BindFlagValue(key, flag) }
 
-func (v *Viper) BindFlagValue(key string, flag FlagValue) error {
+func (v *Engine) BindFlagValue(key string, flag FlagValue) error {
 	if flag == nil {
 		return fmt.Errorf("flag for %q is nil", key)
 	}
@@ -1112,7 +1112,7 @@ func (v *Viper) BindFlagValue(key string, flag FlagValue) error {
 	return nil
 }
 
-// BindEnv binds a Viper key to a ENV variable.
+// BindEnv binds a Engine key to a ENV variable.
 // ENV variables are case sensitive.
 // If only a key is provided, it will use the env key matching the key, uppercased.
 // If more arguments are provided, they will represent the env variable names that
@@ -1120,7 +1120,7 @@ func (v *Viper) BindFlagValue(key string, flag FlagValue) error {
 // EnvPrefix will be used when set when env name is not provided.
 func BindEnv(input ...string) error { return v.BindEnv(input...) }
 
-func (v *Viper) BindEnv(input ...string) error {
+func (v *Engine) BindEnv(input ...string) error {
 	if len(input) == 0 {
 		return fmt.Errorf("missing key to bind to")
 	}
@@ -1141,7 +1141,7 @@ func (v *Viper) BindEnv(input ...string) error {
 // panic.
 func MustBindEnv(input ...string) { v.MustBindEnv(input...) }
 
-func (v *Viper) MustBindEnv(input ...string) {
+func (v *Engine) MustBindEnv(input ...string) {
 	if err := v.BindEnv(input...); err != nil {
 		panic(fmt.Sprintf("error while binding environment variable: %v", err))
 	}
@@ -1149,14 +1149,14 @@ func (v *Viper) MustBindEnv(input ...string) {
 
 // Given a key, find the value.
 //
-// Viper will check to see if an alias exists first.
-// Viper will then check in the following order:
+// Engine will check to see if an alias exists first.
+// Engine will then check in the following order:
 // flag, env, config file, key/value store.
 // Lastly, if no value was found and flagDefault is true, and if the key
 // corresponds to a flag, the flag's default value is returned.
 //
 // Note: this assumes a lower-cased key given.
-func (v *Viper) find(lcaseKey string, flagDefault bool) any {
+func (v *Engine) find(lcaseKey string, flagDefault bool) any {
 	var (
 		val    any
 		exists bool
@@ -1398,17 +1398,17 @@ func stringToIntConv(val string) any {
 // IsSet is case-insensitive for a key.
 func IsSet(key string) bool { return v.IsSet(key) }
 
-func (v *Viper) IsSet(key string) bool {
+func (v *Engine) IsSet(key string) bool {
 	lcaseKey := strings.ToLower(key)
 	val := v.find(lcaseKey, false)
 	return val != nil
 }
 
-// AutomaticEnv makes Viper check if environment variables match any of the existing keys
-// (config, default or flags). If matching env vars are found, they are loaded into Viper.
+// AutomaticEnv makes Engine check if environment variables match any of the existing keys
+// (config, default or flags). If matching env vars are found, they are loaded into Engine.
 func AutomaticEnv() { v.AutomaticEnv() }
 
-func (v *Viper) AutomaticEnv() {
+func (v *Engine) AutomaticEnv() {
 	v.automaticEnvApplied = true
 }
 
@@ -1417,7 +1417,7 @@ func (v *Viper) AutomaticEnv() {
 // not match it.
 func SetEnvKeyReplacer(r *strings.Replacer) { v.SetEnvKeyReplacer(r) }
 
-func (v *Viper) SetEnvKeyReplacer(r *strings.Replacer) {
+func (v *Engine) SetEnvKeyReplacer(r *strings.Replacer) {
 	v.envKeyReplacer = r
 }
 
@@ -1425,11 +1425,11 @@ func (v *Viper) SetEnvKeyReplacer(r *strings.Replacer) {
 // This enables one to change a name without breaking the application.
 func RegisterAlias(alias, key string) { v.RegisterAlias(alias, key) }
 
-func (v *Viper) RegisterAlias(alias, key string) {
+func (v *Engine) RegisterAlias(alias, key string) {
 	v.registerAlias(alias, strings.ToLower(key))
 }
 
-func (v *Viper) registerAlias(alias, key string) {
+func (v *Engine) registerAlias(alias, key string) {
 	alias = strings.ToLower(alias)
 	if alias != key && alias != v.realKey(key) {
 		_, exists := v.aliases[alias]
@@ -1461,7 +1461,7 @@ func (v *Viper) registerAlias(alias, key string) {
 	}
 }
 
-func (v *Viper) realKey(key string) string {
+func (v *Engine) realKey(key string) string {
 	newkey, exists := v.aliases[key]
 	if exists {
 		v.logger.Debug("key is an alias", "alias", key, "to", newkey)
@@ -1474,7 +1474,7 @@ func (v *Viper) realKey(key string) string {
 // InConfig checks to see if the given key (or an alias) is in the config file.
 func InConfig(key string) bool { return v.InConfig(key) }
 
-func (v *Viper) InConfig(key string) bool {
+func (v *Engine) InConfig(key string) bool {
 	lcaseKey := strings.ToLower(key)
 
 	// if the requested key is an alias, then return the proper key
@@ -1489,7 +1489,7 @@ func (v *Viper) InConfig(key string) bool {
 // Default only used when no value is provided by the user via flag, config or ENV.
 func SetDefault(key string, value any) { v.SetDefault(key, value) }
 
-func (v *Viper) SetDefault(key string, value any) {
+func (v *Engine) SetDefault(key string, value any) {
 	// If alias passed in, then set the proper default
 	key = v.realKey(strings.ToLower(key))
 	value = toCaseInsensitiveValue(value)
@@ -1508,7 +1508,7 @@ func (v *Viper) SetDefault(key string, value any) {
 // flags, config file, ENV, default, or key/value store.
 func Set(key string, value any) { v.Set(key, value) }
 
-func (v *Viper) Set(key string, value any) {
+func (v *Engine) Set(key string, value any) {
 	// If alias passed in, then set the proper override
 	key = v.realKey(strings.ToLower(key))
 	value = toCaseInsensitiveValue(value)
@@ -1525,7 +1525,7 @@ func (v *Viper) Set(key string, value any) {
 // and key/value stores, searching in one of the defined paths.
 func ReadInConfig() error { return v.ReadInConfig() }
 
-func (v *Viper) ReadInConfig() error {
+func (v *Engine) ReadInConfig() error {
 	v.logger.Info("attempting to read in config file")
 	filename, err := v.getConfigFile()
 	if err != nil {
@@ -1556,7 +1556,7 @@ func (v *Viper) ReadInConfig() error {
 // MergeInConfig merges a new configuration with an existing config.
 func MergeInConfig() error { return v.MergeInConfig() }
 
-func (v *Viper) MergeInConfig() error {
+func (v *Engine) MergeInConfig() error {
 	v.logger.Info("attempting to merge in config file")
 	filename, err := v.getConfigFile()
 	if err != nil {
@@ -1579,7 +1579,7 @@ func (v *Viper) MergeInConfig() error {
 // key does not exist in the file.
 func ReadConfig(in io.Reader) error { return v.ReadConfig(in) }
 
-func (v *Viper) ReadConfig(in io.Reader) error {
+func (v *Engine) ReadConfig(in io.Reader) error {
 	config := make(map[string]any)
 
 	err := v.unmarshalReader(in, config)
@@ -1595,7 +1595,7 @@ func (v *Viper) ReadConfig(in io.Reader) error {
 // MergeConfig merges a new configuration with an existing config.
 func MergeConfig(in io.Reader) error { return v.MergeConfig(in) }
 
-func (v *Viper) MergeConfig(in io.Reader) error {
+func (v *Engine) MergeConfig(in io.Reader) error {
 	config := make(map[string]any)
 
 	if err := v.unmarshalReader(in, config); err != nil {
@@ -1609,7 +1609,7 @@ func (v *Viper) MergeConfig(in io.Reader) error {
 // Note that the map given may be modified.
 func MergeConfigMap(cfg map[string]any) error { return v.MergeConfigMap(cfg) }
 
-func (v *Viper) MergeConfigMap(cfg map[string]any) error {
+func (v *Engine) MergeConfigMap(cfg map[string]any) error {
 	if v.config == nil {
 		v.config = make(map[string]any)
 	}
@@ -1621,7 +1621,7 @@ func (v *Viper) MergeConfigMap(cfg map[string]any) error {
 // WriteConfig writes the current configuration to a file.
 func WriteConfig() error { return v.WriteConfig() }
 
-func (v *Viper) WriteConfig() error {
+func (v *Engine) WriteConfig() error {
 	filename, err := v.getConfigFile()
 	if err != nil {
 		return err
@@ -1632,7 +1632,7 @@ func (v *Viper) WriteConfig() error {
 // SafeWriteConfig writes current configuration to file only if the file does not exist.
 func SafeWriteConfig() error { return v.SafeWriteConfig() }
 
-func (v *Viper) SafeWriteConfig() error {
+func (v *Engine) SafeWriteConfig() error {
 	if len(v.configPaths) < 1 {
 		return errors.New("missing configuration for 'configPath'")
 	}
@@ -1642,14 +1642,14 @@ func (v *Viper) SafeWriteConfig() error {
 // WriteConfigAs writes current configuration to a given filename.
 func WriteConfigAs(filename string) error { return v.WriteConfigAs(filename) }
 
-func (v *Viper) WriteConfigAs(filename string) error {
+func (v *Engine) WriteConfigAs(filename string) error {
 	return v.writeConfig(filename, true)
 }
 
 // WriteConfigTo writes current configuration to an [io.Writer].
 func WriteConfigTo(w io.Writer) error { return v.WriteConfigTo(w) }
 
-func (v *Viper) WriteConfigTo(w io.Writer) error {
+func (v *Engine) WriteConfigTo(w io.Writer) error {
 	format := strings.ToLower(v.getConfigType())
 
 	if !slices.Contains(SupportedExts, format) {
@@ -1662,7 +1662,7 @@ func (v *Viper) WriteConfigTo(w io.Writer) error {
 // SafeWriteConfigAs writes current configuration to a given filename if it does not exist.
 func SafeWriteConfigAs(filename string) error { return v.SafeWriteConfigAs(filename) }
 
-func (v *Viper) SafeWriteConfigAs(filename string) error {
+func (v *Engine) SafeWriteConfigAs(filename string) error {
 	alreadyExists, err := afero.Exists(v.fs, filename)
 	if alreadyExists && err == nil {
 		return ConfigFileAlreadyExistsError(filename)
@@ -1670,7 +1670,7 @@ func (v *Viper) SafeWriteConfigAs(filename string) error {
 	return v.writeConfig(filename, false)
 }
 
-func (v *Viper) writeConfig(filename string, force bool) error {
+func (v *Engine) writeConfig(filename string, force bool) error {
 	v.logger.Info("attempting to write configuration to file")
 
 	var configType string
@@ -1708,7 +1708,7 @@ func (v *Viper) writeConfig(filename string, force bool) error {
 	return f.Sync()
 }
 
-func (v *Viper) unmarshalReader(in io.Reader, c map[string]any) error {
+func (v *Engine) unmarshalReader(in io.Reader, c map[string]any) error {
 	format := strings.ToLower(v.getConfigType())
 	if format == "" {
 		return errors.New("cannot decode configuration: unable to determine config type")
@@ -1742,7 +1742,7 @@ func (v *Viper) unmarshalReader(in io.Reader, c map[string]any) error {
 }
 
 // Marshal a map into Writer.
-func (v *Viper) marshalWriter(w io.Writer, configType string) error {
+func (v *Engine) marshalWriter(w io.Writer, configType string) error {
 	c := v.AllSettings()
 
 	encoder, err := v.encoderRegistry.Encoder(configType)
@@ -1895,7 +1895,7 @@ func mergeMaps(src, tgt map[string]any, itgt map[any]any) {
 // Nested keys are returned with a v.keyDelim separator.
 func AllKeys() []string { return v.AllKeys() }
 
-func (v *Viper) AllKeys() []string {
+func (v *Engine) AllKeys() []string {
 	m := map[string]bool{}
 	// add all paths, by order of descending priority to ensure correct shadowing
 	m = v.flattenAndMergeMap(m, castMapStringToMapInterface(v.aliases), "")
@@ -1921,7 +1921,7 @@ func (v *Viper) AllKeys() []string {
 //     it is skipped.
 //
 // The resulting set of paths is merged to the given shadow set at the same time.
-func (v *Viper) flattenAndMergeMap(shadow map[string]bool, m map[string]any, prefix string) map[string]bool {
+func (v *Engine) flattenAndMergeMap(shadow map[string]bool, m map[string]any, prefix string) map[string]bool {
 	if shadow != nil && prefix != "" && shadow[prefix] {
 		// prefix is shadowed => nothing more to flatten
 		return shadow
@@ -1954,7 +1954,7 @@ func (v *Viper) flattenAndMergeMap(shadow map[string]bool, m map[string]any, pre
 
 // mergeFlatMap merges the given maps, excluding values of the second map
 // shadowed by values from the first map.
-func (v *Viper) mergeFlatMap(shadow map[string]bool, m map[string]any) map[string]bool {
+func (v *Engine) mergeFlatMap(shadow map[string]bool, m map[string]any) map[string]bool {
 	// scan keys
 outer:
 	for k := range m {
@@ -1977,11 +1977,11 @@ outer:
 // AllSettings merges all settings and returns them as a map[string]any.
 func AllSettings() map[string]any { return v.AllSettings() }
 
-func (v *Viper) AllSettings() map[string]any {
+func (v *Engine) AllSettings() map[string]any {
 	return v.getSettings(v.AllKeys())
 }
 
-func (v *Viper) getSettings(keys []string) map[string]any {
+func (v *Engine) getSettings(keys []string) map[string]any {
 	m := map[string]any{}
 	// start from the list of keys, and construct the map one value at a time
 	for _, k := range keys {
@@ -2003,7 +2003,7 @@ func (v *Viper) getSettings(keys []string) map[string]any {
 // SetFs sets the filesystem to use to read configuration.
 func SetFs(fs afero.Fs) { v.SetFs(fs) }
 
-func (v *Viper) SetFs(fs afero.Fs) {
+func (v *Engine) SetFs(fs afero.Fs) {
 	v.fs = fs
 }
 
@@ -2011,7 +2011,7 @@ func (v *Viper) SetFs(fs afero.Fs) {
 // Does not include extension.
 func SetConfigName(in string) { v.SetConfigName(in) }
 
-func (v *Viper) SetConfigName(in string) {
+func (v *Engine) SetConfigName(in string) {
 	if v.finder != nil {
 		v.logger.Warn("ineffective call to function: custom finder takes precedence", slog.String("function", "SetConfigName"))
 	}
@@ -2026,7 +2026,7 @@ func (v *Viper) SetConfigName(in string) {
 // remote source, e.g. "json".
 func SetConfigType(in string) { v.SetConfigType(in) }
 
-func (v *Viper) SetConfigType(in string) {
+func (v *Engine) SetConfigType(in string) {
 	if in != "" {
 		v.configType = in
 	}
@@ -2035,11 +2035,11 @@ func (v *Viper) SetConfigType(in string) {
 // SetConfigPermissions sets the permissions for the config file.
 func SetConfigPermissions(perm os.FileMode) { v.SetConfigPermissions(perm) }
 
-func (v *Viper) SetConfigPermissions(perm os.FileMode) {
+func (v *Engine) SetConfigPermissions(perm os.FileMode) {
 	v.configPermissions = perm.Perm()
 }
 
-func (v *Viper) getConfigType() string {
+func (v *Engine) getConfigType() string {
 	if v.configType != "" {
 		return v.configType
 	}
@@ -2058,7 +2058,7 @@ func (v *Viper) getConfigType() string {
 	return ""
 }
 
-func (v *Viper) getConfigFile() (string, error) {
+func (v *Engine) getConfigFile() (string, error) {
 	if v.configFile == "" {
 		cf, err := v.findConfigFile()
 		if err != nil {
@@ -2074,9 +2074,9 @@ func (v *Viper) getConfigFile() (string, error) {
 func Debug()              { v.Debug() }
 func DebugTo(w io.Writer) { v.DebugTo(w) }
 
-func (v *Viper) Debug() { v.DebugTo(os.Stdout) }
+func (v *Engine) Debug() { v.DebugTo(os.Stdout) }
 
-func (v *Viper) DebugTo(w io.Writer) {
+func (v *Engine) DebugTo(w io.Writer) {
 	fmt.Fprintf(w, "Aliases:\n%#v\n", v.aliases)
 	fmt.Fprintf(w, "Override:\n%#v\n", v.override)
 	fmt.Fprintf(w, "PFlags:\n%#v\n", v.pflags)

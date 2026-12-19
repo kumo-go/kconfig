@@ -47,7 +47,7 @@ nested_map:
 
 // decoded form of the data.
 //
-// In case of YAML it's slightly different from Viper's internal representation
+// In case of YAML it's slightly different from Engine's internal representation
 // (e.g. map is decoded into a map with interface key).
 var decoded = map[string]any{
 	"key": "value",
@@ -71,7 +71,7 @@ var decoded = map[string]any{
 	},
 }
 
-// data is Viper's internal representation.
+// data is Engine's internal representation.
 var data = map[string]any{
 	"key": "value",
 	"list": []any{

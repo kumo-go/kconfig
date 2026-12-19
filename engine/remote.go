@@ -1,4 +1,4 @@
-package viper
+package engine
 
 import (
 	"bytes"
@@ -93,7 +93,7 @@ func AddRemoteProvider(provider, endpoint, path string) error {
 	return v.AddRemoteProvider(provider, endpoint, path)
 }
 
-func (v *Viper) AddRemoteProvider(provider, endpoint, path string) error {
+func (v *Engine) AddRemoteProvider(provider, endpoint, path string) error {
 	if !slices.Contains(SupportedRemoteProviders, provider) {
 		return UnsupportedRemoteProviderError(provider)
 	}
@@ -126,7 +126,7 @@ func AddSecureRemoteProvider(provider, endpoint, path, secretkeyring string) err
 	return v.AddSecureRemoteProvider(provider, endpoint, path, secretkeyring)
 }
 
-func (v *Viper) AddSecureRemoteProvider(provider, endpoint, path, secretkeyring string) error {
+func (v *Engine) AddSecureRemoteProvider(provider, endpoint, path, secretkeyring string) error {
 	if !slices.Contains(SupportedRemoteProviders, provider) {
 		return UnsupportedRemoteProviderError(provider)
 	}
@@ -146,7 +146,7 @@ func (v *Viper) AddSecureRemoteProvider(provider, endpoint, path, secretkeyring 
 	return nil
 }
 
-func (v *Viper) providerPathExists(p *defaultRemoteProvider) bool {
+func (v *Engine) providerPathExists(p *defaultRemoteProvider) bool {
 	for _, y := range v.remoteProviders {
 		if reflect.DeepEqual(y, p) {
 			return true
@@ -159,21 +159,21 @@ func (v *Viper) providerPathExists(p *defaultRemoteProvider) bool {
 // and read it in the remote configuration registry.
 func ReadRemoteConfig() error { return v.ReadRemoteConfig() }
 
-func (v *Viper) ReadRemoteConfig() error {
+func (v *Engine) ReadRemoteConfig() error {
 	return v.getKeyValueConfig()
 }
 
 func WatchRemoteConfig() error { return v.WatchRemoteConfig() }
-func (v *Viper) WatchRemoteConfig() error {
+func (v *Engine) WatchRemoteConfig() error {
 	return v.watchKeyValueConfig()
 }
 
-func (v *Viper) WatchRemoteConfigOnChannel() error {
+func (v *Engine) WatchRemoteConfigOnChannel() error {
 	return v.watchKeyValueConfigOnChannel()
 }
 
 // Retrieve the first found remote configuration.
-func (v *Viper) getKeyValueConfig() error {
+func (v *Engine) getKeyValueConfig() error {
 	if RemoteConfig == nil {
 		return RemoteConfigError("Enable the remote features by doing a blank import of the viper/remote package: '_ github.com/kumo-go/kconfig/viper/remote'")
 	}
@@ -197,7 +197,7 @@ func (v *Viper) getKeyValueConfig() error {
 	return RemoteConfigError("No Files Found")
 }
 
-func (v *Viper) getRemoteConfig(provider RemoteProvider) (map[string]any, error) {
+func (v *Engine) getRemoteConfig(provider RemoteProvider) (map[string]any, error) {
 	reader, err := RemoteConfig.Get(provider)
 	if err != nil {
 		return nil, err
@@ -207,7 +207,7 @@ func (v *Viper) getRemoteConfig(provider RemoteProvider) (map[string]any, error)
 }
 
 // Retrieve the first found remote configuration.
-func (v *Viper) watchKeyValueConfigOnChannel() error {
+func (v *Engine) watchKeyValueConfigOnChannel() error {
 	if len(v.remoteProviders) == 0 {
 		return RemoteConfigError("No Remote Providers")
 	}
@@ -231,7 +231,7 @@ func (v *Viper) watchKeyValueConfigOnChannel() error {
 }
 
 // Retrieve the first found remote configuration.
-func (v *Viper) watchKeyValueConfig() error {
+func (v *Engine) watchKeyValueConfig() error {
 	if len(v.remoteProviders) == 0 {
 		return RemoteConfigError("No Remote Providers")
 	}
@@ -249,7 +249,7 @@ func (v *Viper) watchKeyValueConfig() error {
 	return RemoteConfigError("No Files Found")
 }
 
-func (v *Viper) watchRemoteConfig(provider RemoteProvider) (map[string]any, error) {
+func (v *Engine) watchRemoteConfig(provider RemoteProvider) (map[string]any, error) {
 	reader, err := RemoteConfig.Watch(provider)
 	if err != nil {
 		return nil, err

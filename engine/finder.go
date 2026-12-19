@@ -1,4 +1,4 @@
-package viper
+package engine
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 
 // WithFinder sets a custom [Finder].
 func WithFinder(f Finder) Option {
-	return optionFunc(func(v *Viper) {
+	return optionFunc(func(v *Engine) {
 		if f == nil {
 			return
 		}

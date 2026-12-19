@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package viper
+package engine
 
 import (
 	"strings"
@@ -24,7 +24,7 @@ import (
 // getValueForConversion returns the effective raw value associated with key.
 // It deliberately avoids Get so that typeByDefValue cannot silently convert
 // the value before the strict conversion is performed.
-func (v *Viper) getValueForConversion(key string) (any, status.Status) {
+func (v *Engine) getValueForConversion(key string) (any, status.Status) {
 	value := v.find(strings.ToLower(key), true)
 	if value == nil {
 		return nil, status.NotFoundErrorf("key %q not found", key)
@@ -34,7 +34,7 @@ func (v *Viper) getValueForConversion(key string) (any, status.Status) {
 }
 
 // GetStringE returns the value associated with key as a string.
-func (v *Viper) GetStringE(key string) (string, status.Status) {
+func (v *Engine) GetStringE(key string) (string, status.Status) {
 	value, st := v.getValueForConversion(key)
 	if !st.Ok() {
 		return "", st
@@ -51,7 +51,7 @@ func (v *Viper) GetStringE(key string) (string, status.Status) {
 }
 
 // GetBoolE returns the value associated with key as a bool.
-func (v *Viper) GetBoolE(key string) (bool, status.Status) {
+func (v *Engine) GetBoolE(key string) (bool, status.Status) {
 	value, st := v.getValueForConversion(key)
 	if !st.Ok() {
 		return false, st
@@ -68,7 +68,7 @@ func (v *Viper) GetBoolE(key string) (bool, status.Status) {
 }
 
 // GetIntE returns the value associated with key as an int.
-func (v *Viper) GetIntE(key string) (int, status.Status) {
+func (v *Engine) GetIntE(key string) (int, status.Status) {
 	value, st := v.getValueForConversion(key)
 	if !st.Ok() {
 		return 0, st
@@ -85,7 +85,7 @@ func (v *Viper) GetIntE(key string) (int, status.Status) {
 }
 
 // GetFloat64E returns the value associated with key as a float64.
-func (v *Viper) GetFloat64E(key string) (float64, status.Status) {
+func (v *Engine) GetFloat64E(key string) (float64, status.Status) {
 	value, st := v.getValueForConversion(key)
 	if !st.Ok() {
 		return 0, st

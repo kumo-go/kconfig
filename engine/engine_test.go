@@ -3,7 +3,7 @@
 // Use of this source code is governed by an MIT-style
 // license that can be found in the LICENSE file.
 
-package viper
+package engine
 
 import (
 	"bytes"
@@ -90,7 +90,7 @@ var remoteExample = []byte(`{
 "newkey":"remote"
 }`)
 
-func initConfigs(v *Viper) {
+func initConfigs(v *Engine) {
 	var r io.Reader
 	v.SetConfigType("yaml")
 	r = bytes.NewReader(yamlExample)
@@ -113,7 +113,7 @@ func initConfigs(v *Viper) {
 	v.unmarshalReader(remote, v.kvstore)
 }
 
-func initConfig(typ, config string, v *Viper) {
+func initConfig(typ, config string, v *Engine) {
 	v.SetConfigType(typ)
 	r := strings.NewReader(config)
 
@@ -534,7 +534,7 @@ func TestAliasInConfigFile(t *testing.T) {
 
 	v.SetConfigType("yaml")
 
-	// Read the YAML data into Viper configuration
+	// Read the YAML data into Engine configuration
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(yamlExample)), "Error reading YAML data")
 
 	v.RegisterAlias("beard", "hasbeard")
@@ -548,7 +548,7 @@ func TestYML(t *testing.T) {
 	v := New()
 	v.SetConfigType("yaml")
 
-	// Read the YAML data into Viper configuration
+	// Read the YAML data into Engine configuration
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(yamlExample)), "Error reading YAML data")
 
 	assert.Equal(t, "steve", v.Get("name"))
@@ -558,7 +558,7 @@ func TestJSON(t *testing.T) {
 	v := New()
 
 	v.SetConfigType("json")
-	// Read the JSON data into Viper configuration
+	// Read the JSON data into Engine configuration
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading JSON data")
 
 	assert.Equal(t, "0001", v.Get("id"))
@@ -568,7 +568,7 @@ func TestTOML(t *testing.T) {
 	v := New()
 	v.SetConfigType("toml")
 
-	// Read the TOML data into Viper configuration
+	// Read the TOML data into Engine configuration
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(tomlExample)), "Error reading toml data")
 
 	assert.Equal(t, "TOML Example", v.Get("title"))
@@ -577,7 +577,7 @@ func TestTOML(t *testing.T) {
 func TestDotEnv(t *testing.T) {
 	v := New()
 	v.SetConfigType("env")
-	// Read the dotenv data into Viper configuration
+	// Read the dotenv data into Engine configuration
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(dotenvExample)), "Error reading env data")
 
 	assert.Equal(t, "DotEnv Example", v.Get("title_dotenv"))
@@ -586,7 +586,7 @@ func TestDotEnv(t *testing.T) {
 func TestRemotePrecedence(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
-	// Read the remote data into Viper configuration v.config
+	// Read the remote data into Engine configuration v.config
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
 
 	assert.Equal(t, "0001", v.Get("id"))
@@ -606,7 +606,7 @@ func TestRemotePrecedence(t *testing.T) {
 func TestEnv(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
-	// Read the JSON data into Viper configuration v.config
+	// Read the JSON data into Engine configuration v.config
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
 
 	v.BindEnv("id")
@@ -629,7 +629,7 @@ func TestEnv(t *testing.T) {
 func TestMultipleEnv(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
-	// Read the JSON data into Viper configuration v.config
+	// Read the JSON data into Engine configuration v.config
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
 
 	v.BindEnv("f", "FOOD", "OLD_FOOD")
@@ -642,7 +642,7 @@ func TestMultipleEnv(t *testing.T) {
 func TestEmptyEnv(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
-	// Read the JSON data into Viper configuration v.config
+	// Read the JSON data into Engine configuration v.config
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
 
 	v.BindEnv("type") // Empty environment variable
@@ -657,7 +657,7 @@ func TestEmptyEnv(t *testing.T) {
 func TestEmptyEnv_Allowed(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
-	// Read the JSON data into Viper configuration v.config
+	// Read the JSON data into Engine configuration v.config
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
 
 	v.AllowEmptyEnv(true)
@@ -674,7 +674,7 @@ func TestEmptyEnv_Allowed(t *testing.T) {
 func TestEnvPrefix(t *testing.T) {
 	v := New()
 	v.SetConfigType("json")
-	// Read the JSON data into Viper configuration v.config
+	// Read the JSON data into Engine configuration v.config
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading json data")
 
 	v.SetEnvPrefix("foo") // will be uppercased automatically
@@ -734,7 +734,7 @@ func TestEnvKeyReplacer(t *testing.T) {
 func TestEnvSubConfig(t *testing.T) {
 	v := New()
 	v.SetConfigType("yaml")
-	// Read the YAML data into Viper configuration v.config
+	// Read the YAML data into Engine configuration v.config
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(yamlExample)), "Error reading json data")
 	v.AutomaticEnv()
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
@@ -1090,7 +1090,7 @@ func TestUnmarshalWithAutomaticEnv(t *testing.T) {
 }
 
 func TestBindPFlags(t *testing.T) {
-	v := New() // create independent Viper object
+	v := New() // create independent Engine object
 	flagSet := pflag.NewFlagSet("test", pflag.ContinueOnError)
 
 	testValues := map[string]*string{
@@ -1133,7 +1133,7 @@ func TestBindPFlagsStringSlice(t *testing.T) {
 		{[]string{"cztery", "piec , szesc"}, "cztery,\"piec , szesc\""},
 	}
 
-	v := New() // create independent Viper object
+	v := New() // create independent Engine object
 	defaultVal := []string{"default"}
 	v.SetDefault("stringslice", defaultVal)
 
@@ -1177,7 +1177,7 @@ func TestBindPFlagsStringArray(t *testing.T) {
 		{[]string{"cztery,\"piec , szesc\""}, "cztery,\"piec , szesc\""},
 	}
 
-	v := New() // create independent Viper object
+	v := New() // create independent Engine object
 	defaultVal := []string{"default"}
 	v.SetDefault("stringarray", defaultVal)
 
@@ -1259,7 +1259,7 @@ func TestBindPFlagsIntSlice(t *testing.T) {
 		{[]int{2, 3}, "2,3"},
 	}
 
-	v := New() // create independent Viper object
+	v := New() // create independent Engine object
 	defaultVal := []int{0}
 	v.SetDefault("intslice", defaultVal)
 
@@ -1331,7 +1331,7 @@ func TestBindPFlagStringToString(t *testing.T) {
 		{map[string]string{"yo": "", "oh": "hi=there"}, "yo=,oh=hi=there"},
 	}
 
-	v := New() // create independent Viper object
+	v := New() // create independent Engine object
 	defaultVal := map[string]string{}
 	v.SetDefault("stringtostring", defaultVal)
 
@@ -1375,7 +1375,7 @@ func TestBindPFlagStringToInt(t *testing.T) {
 		{map[string]int{}, "yo=,oh="},
 	}
 
-	v := New() // create independent Viper object
+	v := New() // create independent Engine object
 	defaultVal := map[string]int{}
 	v.SetDefault("stringtoint", defaultVal)
 
@@ -1700,10 +1700,10 @@ func TestSub(t *testing.T) {
 	assert.Equal(t, v.Get("clothing.pants.size"), subv.Get("size"))
 
 	subv = v.Sub("clothing.pants.size")
-	assert.Equal(t, (*Viper)(nil), subv)
+	assert.Equal(t, (*Engine)(nil), subv)
 
 	subv = v.Sub("missing.key")
-	assert.Equal(t, (*Viper)(nil), subv)
+	assert.Equal(t, (*Engine)(nil), subv)
 
 	subv = v.Sub("clothing")
 	assert.Equal(t, []string{"clothing"}, subv.parents)
@@ -2226,7 +2226,7 @@ func TestDotParameter(t *testing.T) {
 
 	v.SetConfigType("json")
 
-	// Read the YAML data into Viper configuration
+	// Read the YAML data into Engine configuration
 	require.NoError(t, v.ReadConfig(bytes.NewBuffer(jsonExample)), "Error reading YAML data")
 
 	// should take precedence over batters defined in jsonExample
@@ -2364,7 +2364,7 @@ func doTestCaseInsensitive(t *testing.T, typ, config string) {
 	assert.Equal(t, 5, cast.ToInt(v.Get("ef.lm.p.q")))
 }
 
-func newViperWithConfigFile(t *testing.T) (*Viper, string) {
+func newViperWithConfigFile(t *testing.T) (*Engine, string) {
 	watchDir := t.TempDir()
 	configFile := path.Join(watchDir, "config.yaml")
 	err := os.WriteFile(configFile, []byte("foo: bar\n"), 0o640)
@@ -2377,7 +2377,7 @@ func newViperWithConfigFile(t *testing.T) (*Viper, string) {
 	return v, configFile
 }
 
-func newViperWithSymlinkedConfigFile(t *testing.T) (*Viper, string, string) {
+func newViperWithSymlinkedConfigFile(t *testing.T) (*Engine, string, string) {
 	watchDir := t.TempDir()
 	dataDir1 := path.Join(watchDir, "data1")
 	err := os.Mkdir(dataDir1, 0o777)
@@ -2392,7 +2392,7 @@ func newViperWithSymlinkedConfigFile(t *testing.T) (*Viper, string, string) {
 	configFile := path.Join(watchDir, "config.yaml")
 	os.Symlink(path.Join(watchDir, "data", "config.yaml"), configFile)
 	t.Logf("Config file location: %s\n", path.Join(watchDir, "config.yaml"))
-	// init Viper
+	// init Engine
 	v := New()
 	v.SetConfigFile(configFile)
 	err = v.ReadInConfig()

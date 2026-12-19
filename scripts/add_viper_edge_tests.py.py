@@ -312,7 +312,7 @@ existing = [name for name in tests if (root / name).exists()]
 if existing:
     sys.exit("Refusing to overwrite existing files: " + ", ".join(existing))
 
-# The current test helper creates an empty Viper config.
+# The current test helper creates an empty Engine config.
 # Keep this helper local to the Observe test file.
 observe_path = root / "viper_config_observe_test.go"
 tests["viper_config_observe_test.go"] = tests["viper_config_observe_test.go"].replace(

@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/kumo-go/kconfig/viper"
+	"github.com/kumo-go/kconfig/engine"
 	"github.com/kumo-go/status"
 
 	"reflect"
@@ -31,16 +31,16 @@ import (
 type viperConfig struct {
 	*ConfigHelper
 
-	v    *viper.Viper
+	v    *engine.Engine
 	name string
 }
 
-// NewViperConfig creates a Viper-backed configuration.
+// NewViperConfig creates a Engine-backed configuration.
 func NewViperConfig(name string) Config {
-	return newViperConfig(viper.New(), name)
+	return newViperConfig(engine.New(), name)
 }
 
-func newViperConfig(v *viper.Viper, name string) *viperConfig {
+func newViperConfig(v *engine.Engine, name string) *viperConfig {
 	c := &viperConfig{
 		v:    v,
 		name: name,
@@ -60,7 +60,7 @@ func (c *viperConfig) Name() string {
 
 // Clone creates an independent configuration from the current effective values.
 func (c *viperConfig) Clone() Config {
-	v := viper.New()
+	v := engine.New()
 
 	if err := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); err != nil {
 		panic(err)
@@ -105,7 +105,7 @@ func (c *viperConfig) Exists(key string) bool {
 
 // Dump writes the effective configuration to path.
 func (c *viperConfig) Dump(path string) status.Status {
-	v := viper.New()
+	v := engine.New()
 
 	if err := v.MergeConfigMap(c.v.AllSettings()); err != nil {
 		return status.InternalErrorf("merge configuration: %v", err)
@@ -147,7 +147,7 @@ func (c *viperConfig) Sub(key string) Config {
 		return nil
 	}
 
-	v := viper.New()
+	v := engine.New()
 	if err := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); err != nil {
 		panic(err)
 	}
@@ -162,7 +162,7 @@ func (c *viperConfigView) Sub(key string) Config {
 		return nil
 	}
 
-	v := viper.New()
+	v := engine.New()
 	if err := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); err != nil {
 		panic(err)
 	}
@@ -170,7 +170,7 @@ func (c *viperConfigView) Sub(key string) Config {
 	return newViperConfig(v, c.name+"."+key)
 }
 
-// View returns a read-only view over the same underlying Viper instance.
+// View returns a read-only view over the same underlying Engine instance.
 func (c *viperConfig) View() ConfigView {
 	return &viperConfigView{
 		v:    c.v,
@@ -276,7 +276,7 @@ func detectConfigTypeFromPath(path string) string {
 
 // dumpViperConfig encodes configuration using the selected format and writes it
 // to path. Unknown extensions default to YAML.
-func dumpViperConfig(v *viper.Viper, path string) status.Status {
+func dumpViperConfig(v *engine.Engine, path string) status.Status {
 	configType := detectConfigTypeFromPath(path)
 	if configType == "" {
 		configType = "yaml"
@@ -296,9 +296,9 @@ func dumpViperConfig(v *viper.Viper, path string) status.Status {
 	return status.OkStatus()
 }
 
-// viperConfigView is a read-only view over a Viper instance.
+// viperConfigView is a read-only view over a Engine instance.
 type viperConfigView struct {
-	v    *viper.Viper
+	v    *engine.Engine
 	name string
 }
 
@@ -309,7 +309,7 @@ func (c *viperConfigView) Name() string {
 
 // Clone creates an independent mutable configuration.
 func (c *viperConfigView) Clone() Config {
-	v := viper.New()
+	v := engine.New()
 	if err := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); err != nil {
 		panic(err)
 	}
@@ -352,7 +352,7 @@ func (c *viperConfigView) Exists(key string) bool {
 
 // Dump writes the effective configuration to path.
 func (c *viperConfigView) Dump(path string) status.Status {
-	v := viper.New()
+	v := engine.New()
 	if err := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); err != nil {
 		return status.InternalErrorf("merge configuration: %v", err)
 	}

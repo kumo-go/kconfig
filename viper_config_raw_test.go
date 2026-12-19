@@ -3,11 +3,11 @@ package kconfig
 import (
 	"testing"
 
-	"github.com/kumo-go/kconfig/viper"
+	"github.com/kumo-go/kconfig/engine"
 )
 
 func TestViperConfigGetRawNestedValuesIndependent(t *testing.T) {
-	v := viper.New()
+	v := engine.New()
 	v.Set("options", map[string]any{
 		"name": "original",
 		"nested": map[string]any{
@@ -57,7 +57,7 @@ func TestViperConfigGetRawNestedValuesIndependent(t *testing.T) {
 }
 
 func TestViperConfigViewGetRawNestedValuesIndependent(t *testing.T) {
-	v := viper.New()
+	v := engine.New()
 	v.Set("options", map[string]any{
 		"nested": map[string]any{"value": "original"},
 		"items":  []any{"original"},
