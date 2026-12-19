@@ -12,19 +12,19 @@ import (
 	"github.com/kumo-go/kconfig/engine"
 )
 
-func TestNewViperConfig(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestNewEngineConfig(t *testing.T) {
+	cfg := NewEngineConfig("test")
 
 	if cfg == nil {
-		t.Fatal("NewViperConfig returned nil")
+		t.Fatal("NewEngineConfig returned nil")
 	}
 	if cfg.Name() != "test" {
 		t.Fatalf("Name() = %q, want %q", cfg.Name(), "test")
 	}
 }
 
-func TestViperConfigSetAndGet(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigSetAndGet(t *testing.T) {
+	cfg := NewEngineConfig("test")
 
 	cfg.SetRaw("raw", "value")
 	cfg.SetBool("enabled", true)
@@ -98,8 +98,8 @@ func TestViperConfigSetAndGet(t *testing.T) {
 	}
 }
 
-func TestViperConfigGetRawNotFound(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigGetRawNotFound(t *testing.T) {
+	cfg := NewEngineConfig("test")
 
 	value, err := cfg.GetRaw("missing")
 	if err.Ok() {
@@ -113,8 +113,8 @@ func TestViperConfigGetRawNotFound(t *testing.T) {
 	}
 }
 
-func TestViperConfigExists(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigExists(t *testing.T) {
+	cfg := NewEngineConfig("test")
 	cfg.SetString("existing", "value")
 
 	if !cfg.Exists("existing") {
@@ -125,8 +125,8 @@ func TestViperConfigExists(t *testing.T) {
 	}
 }
 
-func TestViperConfigContainPrefix(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigContainPrefix(t *testing.T) {
+	cfg := NewEngineConfig("test")
 	cfg.SetString("database.host", "localhost")
 	cfg.SetInt("database.port", 5432)
 	cfg.SetString("server.name", "api")
@@ -155,16 +155,16 @@ func TestViperConfigContainPrefix(t *testing.T) {
 	}
 }
 
-func TestViperConfigContainPrefixEmpty(t *testing.T) {
-	cfg := NewViperConfig("empty")
+func TestEngineConfigContainPrefixEmpty(t *testing.T) {
+	cfg := NewEngineConfig("empty")
 
 	if cfg.ContainPrefix("") {
 		t.Fatal("ContainPrefix(\"\") = true for empty configuration")
 	}
 }
 
-func TestViperConfigView(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigView(t *testing.T) {
+	cfg := NewEngineConfig("test")
 	cfg.SetString("name", "kumo")
 
 	view := cfg.View()
@@ -195,8 +195,8 @@ func TestViperConfigView(t *testing.T) {
 	}
 }
 
-func TestViperConfigSub(t *testing.T) {
-	cfg := NewViperConfig("root")
+func TestEngineConfigSub(t *testing.T) {
+	cfg := NewEngineConfig("root")
 	cfg.SetString("database.host", "localhost")
 	cfg.SetInt("database.port", 5432)
 	cfg.SetString("server.name", "api")
@@ -232,8 +232,8 @@ func TestViperConfigSub(t *testing.T) {
 	}
 }
 
-func TestViperConfigClone(t *testing.T) {
-	cfg := NewViperConfig("original")
+func TestEngineConfigClone(t *testing.T) {
+	cfg := NewEngineConfig("original")
 	cfg.SetString("name", "kumo")
 	cfg.SetInt("database.port", 5432)
 	cfg.SetRaw("database.options", map[string]any{
@@ -281,8 +281,8 @@ func TestViperConfigClone(t *testing.T) {
 	}
 }
 
-func TestViperConfigViewClone(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigViewClone(t *testing.T) {
+	cfg := NewEngineConfig("test")
 	cfg.SetString("name", "kumo")
 
 	cloned := cfg.View().Clone()
@@ -301,8 +301,8 @@ func TestViperConfigViewClone(t *testing.T) {
 	}
 }
 
-func TestViperConfigToString(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigToString(t *testing.T) {
+	cfg := NewEngineConfig("test")
 	cfg.SetString("name", "kumo")
 	cfg.SetInt("port", 8080)
 
@@ -324,7 +324,7 @@ func TestViperConfigToString(t *testing.T) {
 	}
 }
 
-func TestViperConfigLoadString(t *testing.T) {
+func TestEngineConfigLoadString(t *testing.T) {
 	tests := []struct {
 		name    string
 		content string
@@ -363,7 +363,7 @@ name = "kumo"
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := NewViperConfig("test")
+			cfg := NewEngineConfig("test")
 
 			if err := cfg.LoadString(tt.content); !err.Ok() {
 				t.Fatalf("LoadString() error: %v", err)
@@ -381,8 +381,8 @@ name = "kumo"
 	}
 }
 
-func TestViperConfigLoadStringInvalid(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigLoadStringInvalid(t *testing.T) {
+	cfg := NewEngineConfig("test")
 
 	err := cfg.LoadString("")
 	if err.Ok() {
@@ -395,7 +395,7 @@ func TestViperConfigLoadStringInvalid(t *testing.T) {
 	}
 }
 
-func TestViperConfigLoadFile(t *testing.T) {
+func TestEngineConfigLoadFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
 
@@ -408,7 +408,7 @@ server:
 		t.Fatal(err)
 	}
 
-	cfg := NewViperConfig("test")
+	cfg := NewEngineConfig("test")
 	if err := cfg.LoadFile(path); !err.Ok() {
 		t.Fatalf("LoadFile() error: %v", err)
 	}
@@ -430,8 +430,8 @@ server:
 	}
 }
 
-func TestViperConfigLoadFileNotFound(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigLoadFileNotFound(t *testing.T) {
+	cfg := NewEngineConfig("test")
 
 	err := cfg.LoadFile(filepath.Join(t.TempDir(), "missing.yaml"))
 	if err.Ok() {
@@ -439,7 +439,7 @@ func TestViperConfigLoadFileNotFound(t *testing.T) {
 	}
 }
 
-func TestViperConfigDump(t *testing.T) {
+func TestEngineConfigDump(t *testing.T) {
 	tests := []struct {
 		name string
 		ext  string
@@ -451,7 +451,7 @@ func TestViperConfigDump(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := NewViperConfig("test")
+			cfg := NewEngineConfig("test")
 			cfg.SetString("server.name", "kumo")
 			cfg.SetInt("server.port", 8080)
 
@@ -465,7 +465,7 @@ func TestViperConfigDump(t *testing.T) {
 				t.Fatalf("Dump() did not create file: %v", err)
 			}
 
-			loaded := NewViperConfig("loaded")
+			loaded := NewEngineConfig("loaded")
 			if err := loaded.LoadFile(path); !err.Ok() {
 				t.Fatalf("LoadFile() after Dump() error: %v", err)
 			}
@@ -489,8 +489,8 @@ func TestViperConfigDump(t *testing.T) {
 	}
 }
 
-func TestViperConfigDumpUnknownExtension(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigDumpUnknownExtension(t *testing.T) {
+	cfg := NewEngineConfig("test")
 	cfg.SetString("name", "kumo")
 
 	path := filepath.Join(t.TempDir(), "config.unknown")
@@ -507,8 +507,8 @@ func TestViperConfigDumpUnknownExtension(t *testing.T) {
 	}
 }
 
-func TestViperConfigObserveEmptyPath(t *testing.T) {
-	cfg := NewViperConfig("test")
+func TestEngineConfigObserveEmptyPath(t *testing.T) {
+	cfg := NewEngineConfig("test")
 
 	err := cfg.Observe("")
 	if err.Ok() {
@@ -516,8 +516,8 @@ func TestViperConfigObserveEmptyPath(t *testing.T) {
 	}
 }
 
-func TestViperConfigCloneNestedValues(t *testing.T) {
-	cfg := NewViperConfig("original")
+func TestEngineConfigCloneNestedValues(t *testing.T) {
+	cfg := NewEngineConfig("original")
 
 	cfg.SetRaw("nested", map[string]any{
 		"name":  "original",
@@ -572,8 +572,8 @@ func TestViperConfigCloneNestedValues(t *testing.T) {
 	}
 }
 
-func TestViperConfigViewSubIndependentCopy(t *testing.T) {
-	cfg := NewViperConfig("root")
+func TestEngineConfigViewSubIndependentCopy(t *testing.T) {
+	cfg := NewEngineConfig("root")
 	cfg.SetString("database.host", "localhost")
 	cfg.SetInt("database.port", 5432)
 	cfg.SetRaw("database.options", map[string]any{
@@ -638,7 +638,7 @@ func TestViperConfigViewSubIndependentCopy(t *testing.T) {
 	}
 }
 
-func TestViperConfigViewCloneNestedValues(t *testing.T) {
+func TestEngineConfigViewCloneNestedValues(t *testing.T) {
 	v := engine.New()
 	v.Set("options", map[string]any{
 		"name":   "original",
@@ -649,8 +649,8 @@ func TestViperConfigViewCloneNestedValues(t *testing.T) {
 		},
 	})
 
-	cfg := newViperConfig(v, "test")
-	clone := cfg.View().Clone().(*viperConfig)
+	cfg := newEngineConfig(v, "test")
+	clone := cfg.View().Clone().(*engineConfig)
 
 	cloneOptions := clone.v.Get("options").(map[string]any)
 	cloneOptions["name"] = "clone"
@@ -681,14 +681,14 @@ func TestViperConfigViewCloneNestedValues(t *testing.T) {
 	}
 }
 
-func TestViperConfigViewDump(t *testing.T) {
+func TestEngineConfigViewDump(t *testing.T) {
 	v := engine.New()
 	v.Set("server", map[string]any{
 		"host": "localhost",
 		"port": 8080,
 	})
 
-	cfg := newViperConfig(v, "test")
+	cfg := newEngineConfig(v, "test")
 	before := cloneConfigMap(cfg.v.AllSettings())
 	path := filepath.Join(t.TempDir(), "config.yaml")
 

@@ -6,7 +6,7 @@ import (
 	"github.com/kumo-go/kconfig/engine"
 )
 
-func TestViperConfigGetRawNestedValuesIndependent(t *testing.T) {
+func TestEngineConfigGetRawNestedValuesIndependent(t *testing.T) {
 	v := engine.New()
 	v.Set("options", map[string]any{
 		"name": "original",
@@ -19,7 +19,7 @@ func TestViperConfigGetRawNestedValuesIndependent(t *testing.T) {
 		},
 	})
 
-	cfg := newViperConfig(v, "test")
+	cfg := newEngineConfig(v, "test")
 
 	raw, st := cfg.GetRaw("options")
 	if !st.Ok() {
@@ -56,14 +56,14 @@ func TestViperConfigGetRawNestedValuesIndependent(t *testing.T) {
 	}
 }
 
-func TestViperConfigViewGetRawNestedValuesIndependent(t *testing.T) {
+func TestEngineConfigViewGetRawNestedValuesIndependent(t *testing.T) {
 	v := engine.New()
 	v.Set("options", map[string]any{
 		"nested": map[string]any{"value": "original"},
 		"items":  []any{"original"},
 	})
 
-	cfg := newViperConfig(v, "test")
+	cfg := newEngineConfig(v, "test")
 
 	raw, st := cfg.View().GetRaw("options")
 	if !st.Ok() {

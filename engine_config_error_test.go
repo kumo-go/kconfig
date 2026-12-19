@@ -6,8 +6,8 @@ import (
 	"github.com/kumo-go/kconfig/engine"
 )
 
-func TestViperConfigGetRawMissingKeyStatus(t *testing.T) {
-	cfg := newViperConfig(engine.New(), "test")
+func TestEngineConfigGetRawMissingKeyStatus(t *testing.T) {
+	cfg := newEngineConfig(engine.New(), "test")
 
 	_, st := cfg.GetRaw("missing")
 	if st.Ok() {
@@ -15,11 +15,11 @@ func TestViperConfigGetRawMissingKeyStatus(t *testing.T) {
 	}
 }
 
-func TestViperConfigGetIntInvalidValueStatus(t *testing.T) {
+func TestEngineConfigGetIntInvalidValueStatus(t *testing.T) {
 	v := engine.New()
 	v.Set("server.port", "not-an-integer")
 
-	cfg := newViperConfig(v, "test")
+	cfg := newEngineConfig(v, "test")
 
 	_, st := cfg.GetInt("server.port")
 	if st.Ok() {
@@ -27,11 +27,11 @@ func TestViperConfigGetIntInvalidValueStatus(t *testing.T) {
 	}
 }
 
-func TestViperConfigGetBoolInvalidValueStatus(t *testing.T) {
+func TestEngineConfigGetBoolInvalidValueStatus(t *testing.T) {
 	v := engine.New()
 	v.Set("server.enabled", "not-a-boolean")
 
-	cfg := newViperConfig(v, "test")
+	cfg := newEngineConfig(v, "test")
 
 	_, st := cfg.GetBool("server.enabled")
 	if st.Ok() {
@@ -39,8 +39,8 @@ func TestViperConfigGetBoolInvalidValueStatus(t *testing.T) {
 	}
 }
 
-func TestViperConfigViewMissingKeyStatus(t *testing.T) {
-	cfg := newViperConfig(engine.New(), "test")
+func TestEngineConfigViewMissingKeyStatus(t *testing.T) {
+	cfg := newEngineConfig(engine.New(), "test")
 
 	_, st := cfg.View().GetRaw("missing")
 	if st.Ok() {

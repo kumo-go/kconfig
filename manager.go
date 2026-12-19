@@ -36,7 +36,7 @@ type ConfigCreator func(name string) Config
 
 var (
 	GConfig = ConfigManager{
-		Creator: NewViperConfig,
+		Creator: NewEngineConfig,
 	}
 )
 

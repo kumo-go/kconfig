@@ -224,7 +224,7 @@ func doTestCaseInsensitive(t *testing.T, typ, config string) {
 	assert.Equal(t, 5, cast.ToInt(v.Get("ef.lm.p.q")))
 }
 
-func newViperWithConfigFile(t *testing.T) (*Engine, string) {
+func newEngineWithConfigFile(t *testing.T) (*Engine, string) {
 	watchDir := t.TempDir()
 	configFile := path.Join(watchDir, "config.yaml")
 	err := os.WriteFile(configFile, []byte("foo: bar\n"), 0o640)
@@ -237,7 +237,7 @@ func newViperWithConfigFile(t *testing.T) (*Engine, string) {
 	return v, configFile
 }
 
-func newViperWithSymlinkedConfigFile(t *testing.T) (*Engine, string, string) {
+func newEngineWithSymlinkedConfigFile(t *testing.T) (*Engine, string, string) {
 	watchDir := t.TempDir()
 	dataDir1 := path.Join(watchDir, "data1")
 	err := os.Mkdir(dataDir1, 0o777)

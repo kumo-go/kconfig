@@ -10,7 +10,7 @@ func newTestConfigHelper(t *testing.T) *ConfigHelper {
 	t.Helper()
 
 	return &ConfigHelper{
-		Config: NewViperConfig("test"),
+		Config: NewEngineConfig("test"),
 	}
 }
 

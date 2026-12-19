@@ -309,21 +309,21 @@
 ./viper_config_test.go:632:	host, err = sub.GetString("host")
 ./viper_config_test.go:695:	requireOK(t, cfg.View().Dump(path))
 ./viper_config.go:62:	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
-./viper_config.go:79:func (c *viperConfig) GetBool(key string) (bool, status.Status) {
+./viper_config.go:79:func (c *engineConfig) GetBool(key string) (bool, status.Status) {
 ./viper_config.go:80:	return c.v.GetBool(key)
-./viper_config.go:84:func (c *viperConfig) GetInt(key string) (int, status.Status) {
+./viper_config.go:84:func (c *engineConfig) GetInt(key string) (int, status.Status) {
 ./viper_config.go:85:	return c.v.GetInt(key)
-./viper_config.go:89:func (c *viperConfig) GetFloat(key string) (float64, status.Status) {
+./viper_config.go:89:func (c *engineConfig) GetFloat(key string) (float64, status.Status) {
 ./viper_config.go:90:	return c.v.GetFloat64(key)
-./viper_config.go:94:func (c *viperConfig) GetString(key string) (string, status.Status) {
+./viper_config.go:94:func (c *engineConfig) GetString(key string) (string, status.Status) {
 ./viper_config.go:95:	return c.v.GetString(key)
-./viper_config.go:104:func (c *viperConfig) Dump(path string) status.Status {
+./viper_config.go:104:func (c *engineConfig) Dump(path string) status.Status {
 ./viper_config.go:107:	if st := v.MergeConfigMap(c.v.AllSettings()); !st.Ok() {
 ./viper_config.go:148:	if st := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); !st.Ok() {
 ./viper_config.go:163:	if st := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); !st.Ok() {
-./viper_config.go:179:func (c *viperConfig) LoadFile(path string) status.Status {
+./viper_config.go:179:func (c *engineConfig) LoadFile(path string) status.Status {
 ./viper_config.go:188:	return c.v.ReadInConfig()
-./viper_config.go:192:func (c *viperConfig) LoadString(content string) status.Status {
+./viper_config.go:192:func (c *engineConfig) LoadString(content string) status.Status {
 ./viper_config.go:200:	return c.v.ReadConfig(bytes.NewBufferString(content))
 ./viper_config.go:277:	if st := v.WriteConfigTo(&buf); !st.Ok() {
 ./viper_config.go:302:	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
@@ -337,7 +337,7 @@
 ./viper_config.go:334:	return c.v.GetString(key)
 ./viper_config.go:343:func (c *viperConfigView) Dump(path string) status.Status {
 ./viper_config.go:345:	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
-./viper_config.go:378:func (c *viperConfig) Observe(path string) status.Status {
+./viper_config.go:378:func (c *engineConfig) Observe(path string) status.Status {
 ./internal/encoding/toml/codec.go:21:	if err := toml.Unmarshal(b, &v); err != nil {
 ./internal/encoding/yaml/codec.go:20:	if err := yaml.Unmarshal(b, &v); err != nil {
 ./internal/encoding/json/codec.go:35:	if err := json.Unmarshal(b, &v); err != nil {

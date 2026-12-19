@@ -6,11 +6,12 @@
 package engine
 
 import (
+	"log/slog"
+	"os"
+
 	"github.com/fsnotify/fsnotify"
 	mapstructure "github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/afero"
-	"log/slog"
-	"os"
 )
 
 // A DecoderConfigOption can be passed to viper.Unmarshal to configure
@@ -52,7 +53,7 @@ type DecoderConfigOption func(*mapstructure.DecoderConfig)
 //		"endpoint": "https://localhost"
 //	}
 //
-// Note: Vipers are not safe for concurrent Get() and Set() operations.
+// Note: Engines are not safe for concurrent Get() and Set() operations.
 type Engine struct {
 	// Delimiter that separates a list of keys
 	// used to access a nested value in one go

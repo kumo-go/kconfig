@@ -8,13 +8,13 @@ import (
 	"github.com/kumo-go/kconfig/engine"
 )
 
-func TestViperConfigConcurrentReadOnlyAccess(t *testing.T) {
+func TestEngineConfigConcurrentReadOnlyAccess(t *testing.T) {
 	v := engine.New()
 	v.Set("server.host", "localhost")
 	v.Set("server.port", 8080)
 	v.Set("server.enabled", true)
 
-	cfg := newViperConfig(v, "test")
+	cfg := newEngineConfig(v, "test")
 
 	const workers = 16
 	const iterations = 100

@@ -8,20 +8,20 @@ import (
 	"github.com/kumo-go/kconfig/engine"
 )
 
-func TestViperConfigObserveValidFile(t *testing.T) {
+func TestEngineConfigObserveValidFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	if err := os.WriteFile(path, []byte("server:\n  host: localhost\n"), 0644); err != nil {
 		t.Fatalf("write config file: %v", err)
 	}
 
-	cfg := newViperConfig(engine.New(), "test")
+	cfg := newEngineConfig(engine.New(), "test")
 	requireOK(t, cfg.Observe(path))
 }
 
-func TestViperConfigObserveMissingFile(t *testing.T) {
+func TestEngineConfigObserveMissingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.yaml")
 
-	cfg := newViperConfig(engine.New(), "test")
+	cfg := newEngineConfig(engine.New(), "test")
 	st := cfg.Observe(path)
 
 	if st.Ok() {

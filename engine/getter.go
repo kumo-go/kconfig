@@ -25,8 +25,8 @@ func ConfigFileUsed() string { return v.ConfigFileUsed() }
 
 func (v *Engine) ConfigFileUsed() string { return v.configFile }
 
-// GetViper gets the global Engine instance.
-func GetViper() *Engine {
+// GetEngine gets the global Engine instance.
+func GetEngine() *Engine {
 	return v
 }
 

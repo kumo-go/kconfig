@@ -50,9 +50,9 @@ func (t *managerTestTrigger) OnUpdate(online, load, out Config) status.Status {
 func newManagerTestConfig(t *testing.T, name string) Config {
 	t.Helper()
 
-	c := NewViperConfig(name)
+	c := NewEngineConfig(name)
 	if c == nil {
-		t.Fatal("NewViperConfig returned nil")
+		t.Fatal("NewEngineConfig returned nil")
 	}
 	return c
 }
@@ -108,7 +108,7 @@ func TestConfigManagerLoadConfigFileValidation(t *testing.T) {
 		{
 			name: "empty path",
 			manager: &ConfigManager{
-				Creator: NewViperConfig,
+				Creator: NewEngineConfig,
 			},
 			path: "",
 		},
@@ -142,7 +142,7 @@ func TestConfigManagerLoadConfigFileValidation(t *testing.T) {
 
 func TestConfigManagerLoadConfigFileLoadFailure(t *testing.T) {
 	m := ConfigManager{
-		Creator: NewViperConfig,
+		Creator: NewEngineConfig,
 	}
 
 	got, st := m.LoadConfigFile(
@@ -162,7 +162,7 @@ func TestConfigManagerLoadConfigFileInitialLoad(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	m := ConfigManager{
-		Creator: NewViperConfig,
+		Creator: NewEngineConfig,
 	}
 
 	got, st := m.LoadConfigFile(path)
@@ -206,7 +206,7 @@ func TestConfigManagerLoadConfigFileUsesOnLoad(t *testing.T) {
 	}
 
 	m := ConfigManager{
-		Creator:        NewViperConfig,
+		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
 
@@ -255,7 +255,7 @@ func TestConfigManagerLoadConfigFileUsesOnChange(t *testing.T) {
 	}
 
 	m := ConfigManager{
-		Creator:        NewViperConfig,
+		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
 
@@ -291,7 +291,7 @@ func TestConfigManagerLoadConfigFileTriggerFailure(t *testing.T) {
 	}
 
 	m := ConfigManager{
-		Creator:        NewViperConfig,
+		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
 
@@ -322,7 +322,7 @@ func TestConfigManagerLoadConfigFileNilTrigger(t *testing.T) {
 	}
 
 	m := ConfigManager{
-		Creator: NewViperConfig,
+		Creator: NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{
 			triggers: []ConfigTrigger{nil, trigger},
 		},
@@ -348,7 +348,7 @@ func TestConfigManagerLoadConfigFileCreatorReturnsNilOutput(t *testing.T) {
 			if name == "online" {
 				return nil
 			}
-			return NewViperConfig(name)
+			return NewEngineConfig(name)
 		},
 		ConfigRegistry: &managerTestRegistry{
 			triggers: []ConfigTrigger{
@@ -382,7 +382,7 @@ func TestConfigManagerOnLoadWithoutTriggers(t *testing.T) {
 	source.SetString("name", "original")
 
 	m := ConfigManager{
-		Creator: NewViperConfig,
+		Creator: NewEngineConfig,
 	}
 
 	got, st := m.OnLoad(source)
@@ -446,7 +446,7 @@ func TestConfigManagerOnLoadTriggerFailure(t *testing.T) {
 	}
 
 	m := ConfigManager{
-		Creator:        NewViperConfig,
+		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
 
@@ -463,7 +463,7 @@ func TestConfigManagerOnChangeWithoutTriggers(t *testing.T) {
 	source.SetString("name", "original")
 
 	m := ConfigManager{
-		Creator: NewViperConfig,
+		Creator: NewEngineConfig,
 	}
 
 	got, st := m.OnChange(source)
@@ -506,7 +506,7 @@ func TestConfigManagerOnChangeTrigger(t *testing.T) {
 
 	m := ConfigManager{
 		OnlineConfig:   online,
-		Creator:        NewViperConfig,
+		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
 
@@ -533,7 +533,7 @@ func TestConfigManagerOnChangeTriggerFailure(t *testing.T) {
 
 	m := ConfigManager{
 		OnlineConfig:   online,
-		Creator:        NewViperConfig,
+		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
 

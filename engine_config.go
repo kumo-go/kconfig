@@ -25,20 +25,20 @@ import (
 	"github.com/kumo-go/status"
 )
 
-type viperConfig struct {
+type engineConfig struct {
 	*ConfigHelper
 
 	v    *engine.Engine
 	name string
 }
 
-// NewViperConfig creates an Engine-backed configuration.
-func NewViperConfig(name string) Config {
-	return newViperConfig(engine.New(), name)
+// NewEngineConfig creates an Engine-backed configuration.
+func NewEngineConfig(name string) Config {
+	return newEngineConfig(engine.New(), name)
 }
 
-func newViperConfig(v *engine.Engine, name string) *viperConfig {
-	c := &viperConfig{
+func newEngineConfig(v *engine.Engine, name string) *engineConfig {
+	c := &engineConfig{
 		v:    v,
 		name: name,
 	}
@@ -51,23 +51,23 @@ func newViperConfig(v *engine.Engine, name string) *viperConfig {
 }
 
 // Name returns the configuration name.
-func (c *viperConfig) Name() string {
+func (c *engineConfig) Name() string {
 	return c.name
 }
 
 // Clone creates an independent configuration from the current effective values.
-func (c *viperConfig) Clone() Config {
+func (c *engineConfig) Clone() Config {
 	v := engine.New()
 
 	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
 		panic(st)
 	}
 
-	return newViperConfig(v, c.name)
+	return newEngineConfig(v, c.name)
 }
 
 // GetRaw returns the raw value associated with key.
-func (c *viperConfig) GetRaw(key string) (any, status.Status) {
+func (c *engineConfig) GetRaw(key string) (any, status.Status) {
 	if !c.v.IsSet(key) {
 		return nil, status.NotFoundErrorf("configuration key %q not found", key)
 	}
@@ -76,43 +76,43 @@ func (c *viperConfig) GetRaw(key string) (any, status.Status) {
 }
 
 // GetBool returns the boolean value associated with key.
-func (c *viperConfig) GetBool(key string) (bool, status.Status) {
+func (c *engineConfig) GetBool(key string) (bool, status.Status) {
 	return c.v.GetBool(key)
 }
 
 // GetInt returns the integer value associated with key.
-func (c *viperConfig) GetInt(key string) (int, status.Status) {
+func (c *engineConfig) GetInt(key string) (int, status.Status) {
 	return c.v.GetInt(key)
 }
 
 // GetFloat returns the floating-point value associated with key.
-func (c *viperConfig) GetFloat(key string) (float64, status.Status) {
+func (c *engineConfig) GetFloat(key string) (float64, status.Status) {
 	return c.v.GetFloat64(key)
 }
 
 // GetString returns the string value associated with key.
-func (c *viperConfig) GetString(key string) (string, status.Status) {
+func (c *engineConfig) GetString(key string) (string, status.Status) {
 	return c.v.GetString(key)
 }
 
 // Exists reports whether key exists.
-func (c *viperConfig) Exists(key string) bool {
+func (c *engineConfig) Exists(key string) bool {
 	return c.v.IsSet(key)
 }
 
 // Dump writes the effective configuration to path.
-func (c *viperConfig) Dump(path string) status.Status {
+func (c *engineConfig) Dump(path string) status.Status {
 	v := engine.New()
 
 	if st := v.MergeConfigMap(c.v.AllSettings()); !st.Ok() {
 		return st
 	}
 
-	return dumpViperConfig(v, path)
+	return dumpEngineConfig(v, path)
 }
 
 // ToString returns the effective configuration as indented JSON.
-func (c *viperConfig) ToString() string {
+func (c *engineConfig) ToString() string {
 	data, err := json.MarshalIndent(c.v.AllSettings(), "", "  ")
 	if err != nil {
 		return ""
@@ -122,7 +122,7 @@ func (c *viperConfig) ToString() string {
 }
 
 // ContainPrefix reports whether any configuration key has the given prefix.
-func (c *viperConfig) ContainPrefix(prefix string) bool {
+func (c *engineConfig) ContainPrefix(prefix string) bool {
 	prefix = strings.TrimSuffix(prefix, ".")
 	if prefix == "" {
 		return len(c.v.AllKeys()) > 0
@@ -138,7 +138,7 @@ func (c *viperConfig) ContainPrefix(prefix string) bool {
 }
 
 // Sub returns an independent configuration subtree.
-func (c *viperConfig) Sub(key string) Config {
+func (c *engineConfig) Sub(key string) Config {
 	sub := c.v.Sub(key)
 	if sub == nil {
 		return nil
@@ -149,7 +149,7 @@ func (c *viperConfig) Sub(key string) Config {
 		panic(st)
 	}
 
-	return newViperConfig(v, c.name+"."+key)
+	return newEngineConfig(v, c.name+"."+key)
 }
 
 // Sub returns an independent configuration subtree.
@@ -164,11 +164,11 @@ func (c *viperConfigView) Sub(key string) Config {
 		panic(st)
 	}
 
-	return newViperConfig(v, c.name+"."+key)
+	return newEngineConfig(v, c.name+"."+key)
 }
 
 // View returns a read-only view over the same underlying Engine instance.
-func (c *viperConfig) View() ConfigView {
+func (c *engineConfig) View() ConfigView {
 	return &viperConfigView{
 		v:    c.v,
 		name: c.name,
@@ -176,7 +176,7 @@ func (c *viperConfig) View() ConfigView {
 }
 
 // LoadFile loads configuration from a file.
-func (c *viperConfig) LoadFile(path string) status.Status {
+func (c *engineConfig) LoadFile(path string) status.Status {
 	configType := detectConfigTypeFromPath(path)
 	if configType == "" {
 		configType = "yaml"
@@ -189,7 +189,7 @@ func (c *viperConfig) LoadFile(path string) status.Status {
 }
 
 // LoadString loads configuration from a string.
-func (c *viperConfig) LoadString(content string) status.Status {
+func (c *engineConfig) LoadString(content string) status.Status {
 	configType := detectConfigType(content)
 	if configType == "" {
 		return status.InvalidArgumentErrorf("unable to detect configuration format")
@@ -201,27 +201,27 @@ func (c *viperConfig) LoadString(content string) status.Status {
 }
 
 // SetRaw sets the value associated with key.
-func (c *viperConfig) SetRaw(key string, value any) {
+func (c *engineConfig) SetRaw(key string, value any) {
 	c.v.Set(key, value)
 }
 
 // SetBool sets a boolean value.
-func (c *viperConfig) SetBool(key string, value bool) {
+func (c *engineConfig) SetBool(key string, value bool) {
 	c.v.Set(key, value)
 }
 
 // SetInt sets an integer value.
-func (c *viperConfig) SetInt(key string, value int) {
+func (c *engineConfig) SetInt(key string, value int) {
 	c.v.Set(key, value)
 }
 
 // SetFloat sets a floating-point value.
-func (c *viperConfig) SetFloat(key string, value float64) {
+func (c *engineConfig) SetFloat(key string, value float64) {
 	c.v.Set(key, value)
 }
 
 // SetString sets a string value.
-func (c *viperConfig) SetString(key string, value string) {
+func (c *engineConfig) SetString(key string, value string) {
 	c.v.Set(key, value)
 }
 
@@ -263,9 +263,9 @@ func detectConfigTypeFromPath(path string) string {
 	}
 }
 
-// dumpViperConfig encodes configuration using the selected format and writes it
+// dumpEngineConfig encodes configuration using the selected format and writes it
 // to path. Unknown extensions default to YAML.
-func dumpViperConfig(v *engine.Engine, path string) status.Status {
+func dumpEngineConfig(v *engine.Engine, path string) status.Status {
 	configType := detectConfigTypeFromPath(path)
 	if configType == "" {
 		configType = "yaml"
@@ -302,7 +302,7 @@ func (c *viperConfigView) Clone() Config {
 	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
 		panic(st)
 	}
-	return newViperConfig(v, c.name)
+	return newEngineConfig(v, c.name)
 }
 
 // GetRaw returns the raw value associated with key.
@@ -345,7 +345,7 @@ func (c *viperConfigView) Dump(path string) status.Status {
 	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
 		return st
 	}
-	return dumpViperConfig(v, path)
+	return dumpEngineConfig(v, path)
 }
 
 // ToString returns the effective configuration as indented JSON.
@@ -375,7 +375,7 @@ func (c *viperConfigView) ContainPrefix(prefix string) bool {
 }
 
 // Observe watches the configuration file for changes.
-func (c *viperConfig) Observe(path string) status.Status {
+func (c *engineConfig) Observe(path string) status.Status {
 	if path == "" {
 		return status.InvalidArgumentErrorf("configuration file path is empty")
 	}
