@@ -41,7 +41,7 @@ import (
 	"github.com/spf13/cast"
 	"github.com/spf13/pflag"
 
-	"github.com/kumo-go/kconfig/viper/internal/features"
+	"github.com/kumo-go/kconfig/internal/features"
 )
 
 // ConfigMarshalError happens when failing to marshal the configuration.

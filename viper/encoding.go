@@ -9,10 +9,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/kumo-go/kconfig/viper/internal/encoding/dotenv"
-	"github.com/kumo-go/kconfig/viper/internal/encoding/json"
-	"github.com/kumo-go/kconfig/viper/internal/encoding/toml"
-	"github.com/kumo-go/kconfig/viper/internal/encoding/yaml"
+	"github.com/kumo-go/kconfig/internal/encoding/dotenv"
+	"github.com/kumo-go/kconfig/internal/encoding/json"
+	"github.com/kumo-go/kconfig/internal/encoding/toml"
+	"github.com/kumo-go/kconfig/internal/encoding/yaml"
 )
 
 // Encoder encodes Viper's internal data structures into a byte representation.

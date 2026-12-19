@@ -29,7 +29,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/kumo-go/kconfig/viper/internal/testutil"
+	"github.com/kumo-go/kconfig/internal/testutil"
 )
 
 // var yamlExample = []byte(`Hacker: true
