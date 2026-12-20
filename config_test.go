@@ -3,7 +3,6 @@ package kconfig
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 
 	"github.com/kumo-go/kconfig/identity"
@@ -85,8 +84,12 @@ func requireManagerStatusError(t *testing.T, st status.Status) {
 	}
 }
 
-func requireManagerString(t *testing.T, c ConfigCore, key, want string) {
+func requireManagerString(t *testing.T, c ConfigViewCore, key, want string) {
 	t.Helper()
+
+	if c == nil {
+		t.Fatalf("configuration is nil when reading key %q", key)
+	}
 
 	got, st := c.GetString(key)
 	if !st.Ok() {
@@ -94,6 +97,86 @@ func requireManagerString(t *testing.T, c ConfigCore, key, want string) {
 	}
 	if got != want {
 		t.Fatalf("GetString(%q) = %q, want %q", key, got, want)
+	}
+}
+
+// -----------------------------------------------------------------------------
+// Config accessors
+// -----------------------------------------------------------------------------
+
+func TestConfigManagerConfigAccessors(t *testing.T) {
+	bg := newManagerTestConfig(t, "background")
+	bg.SetString("name", "background")
+
+	online := newManagerTestConfig(t, "online")
+	online.SetString("name", "online")
+
+	observed := newManagerTestConfig(t, "observed")
+	observed.SetString("name", "observed")
+
+	m := Config{
+		bgConfig:       bg,
+		onlineConfig:   online,
+		observedConfig: observed,
+	}
+
+	requireManagerString(t, m.Background(), "name", "background")
+	requireManagerString(t, m.Online(), "name", "online")
+	requireManagerString(t, m.Observed(), "name", "observed")
+
+	// Accessors return independent read-only snapshots.
+	bgView := m.Background()
+	onlineView := m.Online()
+	observedView := m.Observed()
+
+	bg.SetString("name", "changed-background")
+	online.SetString("name", "changed-online")
+	observed.SetString("name", "changed-observed")
+
+	requireManagerString(t, bgView, "name", "background")
+	requireManagerString(t, onlineView, "name", "online")
+	requireManagerString(t, observedView, "name", "observed")
+}
+
+func TestConfigManagerConfigAccessorsNil(t *testing.T) {
+	m := Config{}
+
+	if m.Background() != nil {
+		t.Fatal("Background() should return nil")
+	}
+	if m.Online() != nil {
+		t.Fatal("Online() should return nil")
+	}
+	if m.Observed() != nil {
+		t.Fatal("Observed() should return nil")
+	}
+}
+
+func TestConfigManagerSetBackground(t *testing.T) {
+	source := newManagerTestConfig(t, "background")
+	source.SetString("name", "original")
+
+	m := Config{}
+
+	st := m.SetBackground(source)
+	requireManagerStatusOK(t, st)
+
+	requireManagerString(t, m.Background(), "name", "original")
+
+	// SetBackground must not retain the caller's mutable configuration.
+	source.SetString("name", "changed")
+
+	requireManagerString(t, m.Background(), "name", "original")
+}
+
+func TestConfigManagerSetBackgroundNil(t *testing.T) {
+	m := Config{}
+
+	st := m.SetBackground(nil)
+	requireManagerStatusError(t, st)
+
+	if m.Background() != nil {
+		t.Fatal("background configuration should remain nil")
 	}
 }
 
@@ -155,8 +238,8 @@ func TestConfigManagerLoadLocalFileLoadFailure(t *testing.T) {
 	if got != nil {
 		t.Fatal("expected nil configuration")
 	}
-	if m.OnlineConfig != nil {
-		t.Fatal("OnlineConfig should not be updated")
+	if m.Online() != nil {
+		t.Fatal("Online() should not be updated")
 	}
 }
 
@@ -176,19 +259,19 @@ func TestConfigManagerLoadLocalFileInitialLoad(t *testing.T) {
 
 	requireManagerString(t, got, "name", "initial")
 
-	if m.OnlineConfig == nil {
-		t.Fatal("OnlineConfig was not updated")
+	if m.Online() == nil {
+		t.Fatal("Online() was not updated")
 	}
 
-	if m.ObservedConfig == nil {
-		t.Fatal("ObservedConfig was not updated")
+	if m.Observed() == nil {
+		t.Fatal("Observed() was not updated")
 	}
 
-	// Without triggers, the result should be an independent clone.
-	if reflect.ValueOf(got).Pointer() ==
-		reflect.ValueOf(m.ObservedConfig).Pointer() {
-		t.Fatal("result should not be the observed configuration")
-	}
+	// The returned configuration must be independent from the manager state.
+	got.SetString("name", "changed")
+
+	requireManagerString(t, m.Online(), "name", "initial")
+	requireManagerString(t, m.Observed(), "name", "initial")
 }
 
 func TestConfigManagerLoadLocalFileUsesOnLoad(t *testing.T) {
@@ -273,7 +356,7 @@ func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 	})
 	requireManagerStatusOK(t, st)
 
-	got = m.OnlineConfig
+	online := m.Online()
 
 	if trigger.loadCalls != 1 {
 		t.Fatalf("OnLoad calls = %d, want 1", trigger.loadCalls)
@@ -283,8 +366,8 @@ func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 		t.Fatalf("OnUpdate calls = %d, want 1", trigger.updateCalls)
 	}
 
-	requireManagerString(t, got, "previous", "first")
-	requireManagerString(t, got, "processed", "second")
+	requireManagerString(t, online, "previous", "first")
+	requireManagerString(t, online, "processed", "second")
 
 	// A manager must not be initialized with another configuration source.
 	secondPath := writeManagerTestConfig(t, "name: third\n")
@@ -324,8 +407,8 @@ func TestConfigManagerLoadLocalFileTriggerFailure(t *testing.T) {
 		t.Fatal("expected nil configuration")
 	}
 
-	if m.OnlineConfig != nil {
-		t.Fatal("OnlineConfig should not be updated after trigger failure")
+	if m.Online() != nil {
+		t.Fatal("Online() should not be updated after trigger failure")
 	}
 }
 
@@ -390,8 +473,8 @@ func TestConfigManagerLoadLocalFileCreatorReturnsNilOutput(t *testing.T) {
 		t.Fatalf("Creator calls = %d, want 2", calls)
 	}
 
-	if m.OnlineConfig != nil {
-		t.Fatal("OnlineConfig should not be updated")
+	if m.Online() != nil {
+		t.Fatal("Online() should not be updated")
 	}
 }
 
@@ -527,7 +610,7 @@ func TestConfigManagerOnChangeTrigger(t *testing.T) {
 	}
 
 	m := Config{
-		OnlineConfig:   online,
+		onlineConfig:   online,
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
@@ -554,7 +637,7 @@ func TestConfigManagerOnChangeTriggerFailure(t *testing.T) {
 	}
 
 	m := Config{
-		OnlineConfig:   online,
+		onlineConfig:   online,
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
@@ -620,6 +703,157 @@ func TestConfigManagerConfigTriggers(t *testing.T) {
 }
 
 // -----------------------------------------------------------------------------
+// Dump
+// -----------------------------------------------------------------------------
+
+func TestConfigManagerDump(t *testing.T) {
+	m := Config{}
+
+	conf := newManagerTestConfig(t, "config")
+	conf.SetString("name", "kumo")
+
+	got, st := m.Dump(conf)
+	requireManagerStatusOK(t, st)
+
+	if got == "" {
+		t.Fatal("Dump() returned empty content")
+	}
+
+	loaded := newManagerTestConfig(t, "loaded")
+	st = loaded.LoadString(got, conf.Type())
+	requireManagerStatusOK(t, st)
+
+	requireManagerString(t, loaded, "name", "kumo")
+}
+
+func TestConfigManagerDumpType(t *testing.T) {
+	m := Config{}
+
+	conf := newManagerTestConfig(t, "config")
+	conf.SetString("name", "kumo")
+
+	got, st := m.DumpType(conf, identity.JsonType)
+	requireManagerStatusOK(t, st)
+
+	if got == "" {
+		t.Fatal("DumpType() returned empty content")
+	}
+
+	loaded := newManagerTestConfig(t, "loaded")
+	st = loaded.LoadString(got, identity.JsonType)
+	requireManagerStatusOK(t, st)
+
+	requireManagerString(t, loaded, "name", "kumo")
+}
+
+func TestConfigManagerDumpFile(t *testing.T) {
+	m := Config{}
+
+	conf := newManagerTestConfig(t, "config")
+	conf.SetString("name", "kumo")
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+
+	st := m.DumpFile(path, conf)
+	requireManagerStatusOK(t, st)
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read dumped config file: %v", err)
+	}
+	if len(content) == 0 {
+		t.Fatal("DumpFile() wrote empty content")
+	}
+}
+
+func TestConfigManagerDumpFileType(t *testing.T) {
+	m := Config{}
+
+	conf := newManagerTestConfig(t, "config")
+	conf.SetString("name", "kumo")
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+
+	st := m.DumpFileType(path, conf, identity.JsonType)
+	requireManagerStatusOK(t, st)
+
+	// The extension must be changed to match the requested ConfigType.
+	jsonPath := filepath.Join(dir, "config.json")
+
+	content, err := os.ReadFile(jsonPath)
+	if err != nil {
+		t.Fatalf("read dumped JSON file: %v", err)
+	}
+	if len(content) == 0 {
+		t.Fatal("DumpFileType() wrote empty content")
+	}
+}
+
+func TestConfigManagerDumpFileExact(t *testing.T) {
+	m := Config{}
+
+	conf := newManagerTestConfig(t, "config")
+	conf.SetString("name", "kumo")
+
+	path := filepath.Join(t.TempDir(), "config.data")
+
+	st := m.DumpFileExact(path, conf)
+	requireManagerStatusOK(t, st)
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read dumped config file: %v", err)
+	}
+	if len(content) == 0 {
+		t.Fatal("DumpFileExact() wrote empty content")
+	}
+}
+
+func TestConfigManagerDumpFileExactType(t *testing.T) {
+	m := Config{}
+
+	conf := newManagerTestConfig(t, "config")
+	conf.SetString("name", "kumo")
+
+	path := filepath.Join(t.TempDir(), "config.data")
+
+	st := m.DumpFileExactType(path, conf, identity.JsonType)
+	requireManagerStatusOK(t, st)
+
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read dumped JSON file: %v", err)
+	}
+	if len(content) == 0 {
+		t.Fatal("DumpFileExactType() wrote empty content")
+	}
+}
+
+func TestConfigManagerDumpFileTypePreservesExactExtensionType(t *testing.T) {
+	m := Config{}
+
+	conf := newManagerTestConfig(t, "config")
+	conf.SetString("name", "kumo")
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yml")
+
+	st := m.DumpFileType(path, conf, identity.YmlType)
+	requireManagerStatusOK(t, st)
+
+	// yml and yaml are distinct ConfigType values.
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read dumped yml file: %v", err)
+	}
+	if len(content) == 0 {
+		t.Fatal("DumpFileType() wrote empty content")
+	}
+}
+
+// -----------------------------------------------------------------------------
 // SaveConfigFile
 // -----------------------------------------------------------------------------
 
@@ -650,6 +884,7 @@ func TestConfigManagerSaveConfigFileValidation(t *testing.T) {
 		})
 	}
 }
+
 func TestConfigManagerSaveConfigFile(t *testing.T) {
 	m := Config{}
 

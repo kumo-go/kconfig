@@ -12,11 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
+//
 
 package kconfig
 
 import (
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/kumo-go/kconfig/identity"
@@ -46,9 +49,9 @@ var (
 type Config struct {
 	mu sync.RWMutex
 
-	BgConfig       ConfigCore
-	OnlineConfig   ConfigCore
-	ObservedConfig ConfigCore
+	bgConfig       ConfigCore
+	onlineConfig   ConfigCore
+	observedConfig ConfigCore
 
 	ConfigRegistry ConfigRegistry
 	Creator        ConfigCreator
@@ -61,6 +64,56 @@ type Config struct {
 	observeMu sync.Mutex
 	observer  observe.Observer
 	observing bool
+}
+
+// Background returns an independent read-only view of the background
+// configuration.
+func (m *Config) Background() ConfigViewCore {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	return snapshotConfigView(m.bgConfig)
+}
+
+// Online returns an independent read-only view of the online configuration.
+func (m *Config) Online() ConfigViewCore {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	return snapshotConfigView(m.onlineConfig)
+}
+
+// Observed returns an independent read-only view of the observed configuration.
+func (m *Config) Observed() ConfigViewCore {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	return snapshotConfigView(m.observedConfig)
+}
+
+// SetBackground replaces the background configuration with an independent
+// clone of the supplied configuration.
+func (m *Config) SetBackground(c ConfigCore) status.Status {
+	if c == nil {
+		return status.InvalidArgumentErrorf(
+			"background configuration is nil",
+		)
+	}
+
+	clone, st := cloneConfig(c)
+	if !st.Ok() {
+		return st
+	}
+
+	m.loadMu.Lock()
+	defer m.loadMu.Unlock()
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.bgConfig = clone
+
+	return status.OkStatus()
 }
 
 // SetObserver sets the configuration observer.
@@ -166,8 +219,8 @@ func (m *Config) ReceiveItem(item observe.Item) status.Status {
 	}
 
 	configType := identity.AutoDetectType
-	if m.ObservedConfig != nil {
-		configType = m.ObservedConfig.Type()
+	if m.observedConfig != nil {
+		configType = m.observedConfig.Type()
 	}
 
 	if st := loadConf.LoadString(item.NewConfig, configType); !st.Ok() {
@@ -179,7 +232,7 @@ func (m *Config) ReceiveItem(item observe.Item) status.Status {
 		st     status.Status
 	)
 
-	if m.OnlineConfig == nil {
+	if m.onlineConfig == nil {
 		result, st = m.OnLoad(loadConf)
 	} else {
 		result, st = m.OnChange(loadConf)
@@ -195,8 +248,8 @@ func (m *Config) ReceiveItem(item observe.Item) status.Status {
 		)
 	}
 
-	m.ObservedConfig = loadConf
-	m.OnlineConfig = result
+	m.observedConfig = loadConf
+	m.onlineConfig = result
 
 	return status.OkStatus()
 }
@@ -363,7 +416,7 @@ func (m *Config) loadIdentity(
 
 	var result ConfigCore
 
-	if m.OnlineConfig == nil {
+	if m.onlineConfig == nil {
 		result, st = m.OnLoad(loadConf)
 	} else {
 		result, st = m.OnChange(loadConf)
@@ -389,8 +442,8 @@ func (m *Config) loadIdentity(
 	}
 
 	// Publish the successfully initialized configuration and Observer.
-	m.ObservedConfig = loadConf
-	m.OnlineConfig = result
+	m.observedConfig = loadConf
+	m.onlineConfig = result
 	m.observer = observer
 
 	return result, status.OkStatus()
@@ -422,7 +475,7 @@ func (m *Config) OnLoad(loadConf ConfigCore) (ConfigCore, status.Status) {
 			continue
 		}
 
-		if st := trigger.OnLoad(m.BgConfig, loadConf, out); !st.Ok() {
+		if st := trigger.OnLoad(m.bgConfig, loadConf, out); !st.Ok() {
 			return nil, st
 		}
 	}
@@ -456,7 +509,7 @@ func (m *Config) OnChange(loadConf ConfigCore) (ConfigCore, status.Status) {
 			continue
 		}
 
-		if st := trigger.OnUpdate(m.OnlineConfig, loadConf, out); !st.Ok() {
+		if st := trigger.OnUpdate(m.onlineConfig, loadConf, out); !st.Ok() {
 			return nil, st
 		}
 	}
@@ -471,7 +524,6 @@ func (m *Config) ConfigTriggers() []ConfigTrigger {
 	}
 
 	triggers := m.ConfigRegistry.ConfigTriggers()
-
 	if len(triggers) == 0 {
 		return nil
 	}
@@ -479,8 +531,173 @@ func (m *Config) ConfigTriggers() []ConfigTrigger {
 	return triggers
 }
 
-// SaveConfigFile saves the supplied configuration to a file.
-func (m *Config) SaveConfigFile(path string, c ConfigCore) status.Status {
+// Dump exports the configuration using its original ConfigType.
+func (m *Config) Dump(c ConfigViewCore) (string, status.Status) {
+	if c == nil {
+		return "", status.InvalidArgumentErrorf(
+			"configuration is nil",
+		)
+	}
+
+	return c.Dump(c.Type())
+}
+
+// DumpType exports the configuration using the specified ConfigType.
+func (m *Config) DumpType(
+	c ConfigViewCore,
+	configType identity.ConfigType,
+) (string, status.Status) {
+	if c == nil {
+		return "", status.InvalidArgumentErrorf(
+			"configuration is nil",
+		)
+	}
+
+	return c.Dump(configType)
+}
+
+// DumpFile exports the configuration to a file.
+//
+// If the path extension does not match the configuration's ConfigType,
+// the extension is replaced with a registered extension for that exact
+// ConfigType.
+func (m *Config) DumpFile(
+	path string,
+	c ConfigViewCore,
+) status.Status {
+	if c == nil {
+		return status.InvalidArgumentErrorf(
+			"configuration is nil",
+		)
+	}
+
+	return m.DumpFileType(path, c, c.Type())
+}
+
+// DumpFileType exports the configuration to a file using the specified
+// ConfigType.
+//
+// The file extension is automatically adjusted to an extension registered
+// for the exact ConfigType. Different ConfigTypes are not interchangeable,
+// even if they share the same ConfigRealType.
+func (m *Config) DumpFileType(
+	path string,
+	c ConfigViewCore,
+	configType identity.ConfigType,
+) status.Status {
+	if path == "" {
+		return status.InvalidArgumentErrorf(
+			"configuration file path is empty",
+		)
+	}
+
+	if c == nil {
+		return status.InvalidArgumentErrorf(
+			"configuration is nil",
+		)
+	}
+
+	if configType == identity.AutoDetectType ||
+		configType == identity.UnknownType {
+		return status.InvalidArgumentErrorf(
+			"invalid configuration type",
+		)
+	}
+
+	ext := filepath.Ext(path)
+	currentExt := strings.TrimPrefix(ext, ".")
+
+	// Keep the existing extension only when it maps to the exact
+	// requested ConfigType.
+	if currentExt != "" {
+		currentType, ok := identity.ConfigTypeFromExt(currentExt)
+		if ok && currentType == configType {
+			return m.DumpFileExactType(path, c, configType)
+		}
+	}
+
+	// Find a registered extension for the exact ConfigType.
+	// SupportedExts is supplied by identity and includes dynamically
+	// registered extensions.
+	var targetExt string
+
+	for _, candidate := range identity.SupportedExts() {
+		candidateType, ok := identity.ConfigTypeFromExt(candidate)
+		if ok && candidateType == configType {
+			targetExt = candidate
+			break
+		}
+	}
+
+	if targetExt == "" {
+		return status.InvalidArgumentErrorf(
+			"no extension registered for configuration type %d",
+			configType,
+		)
+	}
+
+	basePath := strings.TrimSuffix(path, ext)
+	targetPath := basePath + "." + targetExt
+
+	return m.DumpFileExactType(targetPath, c, configType)
+}
+
+// DumpFileExact exports the configuration without changing the supplied path.
+func (m *Config) DumpFileExact(
+	path string,
+	c ConfigViewCore,
+) status.Status {
+	if c == nil {
+		return status.InvalidArgumentErrorf(
+			"configuration is nil",
+		)
+	}
+
+	return m.DumpFileExactType(path, c, c.Type())
+}
+
+// DumpFileExactType exports the configuration using the specified ConfigType
+// without changing the supplied path.
+func (m *Config) DumpFileExactType(
+	path string,
+	c ConfigViewCore,
+	configType identity.ConfigType,
+) status.Status {
+	if path == "" {
+		return status.InvalidArgumentErrorf(
+			"configuration file path is empty",
+		)
+	}
+
+	if c == nil {
+		return status.InvalidArgumentErrorf(
+			"configuration is nil",
+		)
+	}
+
+	content, st := c.Dump(configType)
+	if !st.Ok() {
+		return st
+	}
+
+	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+		return status.InternalErrorf(
+			"failed to write configuration file: %v",
+			err,
+		)
+	}
+
+	return status.OkStatus()
+}
+
+// SaveConfigFile saves the supplied configuration to the exact file path.
+//
+// The format is detected from the path extension. If the extension is not
+// registered, the configuration's original ConfigType is used.
+func (m *Config) SaveConfigFile(
+	path string,
+	c ConfigCore,
+) status.Status {
 	if path == "" {
 		return status.InvalidArgumentErrorf(
 			"configuration file path is empty",
@@ -506,19 +723,21 @@ func (m *Config) SaveConfigFile(path string, c ConfigCore) status.Status {
 		configType = c.Type()
 	}
 
-	content, st := c.Dump(configType)
-	if !st.Ok() {
-		return st
+	return m.DumpFileExactType(path, c, configType)
+}
+
+// snapshotConfigView creates an independent read-only snapshot.
+func snapshotConfigView(c ConfigCore) ConfigViewCore {
+	if c == nil {
+		return nil
 	}
 
-	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
-		return status.InternalErrorf(
-			"failed to write configuration file: %v",
-			err,
-		)
+	clone := c.Clone()
+	if clone == nil {
+		return nil
 	}
 
-	return status.OkStatus()
+	return clone.View()
 }
 
 // cloneConfig creates an independent configuration instance.

@@ -47,11 +47,11 @@ func requireFinderLoadSuccess(t *testing.T, m *Config, id identity.Identity, wan
 		t.Fatalf("name = %q, want %q", value, want)
 	}
 
-	if m.OnlineConfig == nil {
-		t.Fatal("OnlineConfig was not updated")
+	if m.Online() == nil {
+		t.Fatal("Online() was not updated")
 	}
-	if m.ObservedConfig == nil {
-		t.Fatal("ObservedConfig was not updated")
+	if m.Observed() == nil {
+		t.Fatal("Observed() was not updated")
 	}
 }
 
@@ -162,8 +162,8 @@ func TestConfigFinderNoMatch(t *testing.T) {
 	}
 
 	m := newFinderTestConfig(t)
-	if m.OnlineConfig != nil {
-		t.Fatal("OnlineConfig should initially be nil")
+	if m.Online() != nil {
+		t.Fatal("Online() should initially be nil")
 	}
 }
 
@@ -183,8 +183,8 @@ func TestConfigLoadIdentityRejectsNonLocalIdentity(t *testing.T) {
 	if got != nil {
 		t.Fatal("LoadIdentity() should return nil configuration")
 	}
-	if m.OnlineConfig != nil {
-		t.Fatal("OnlineConfig should not be updated")
+	if m.Online() != nil {
+		t.Fatal("Online() should not be updated")
 	}
 }
 
@@ -199,8 +199,8 @@ func TestConfigLoadIdentityRejectsEmptyPath(t *testing.T) {
 	if got != nil {
 		t.Fatal("LoadIdentity() should return nil configuration")
 	}
-	if m.OnlineConfig != nil {
-		t.Fatal("OnlineConfig should not be updated")
+	if m.Online() != nil {
+		t.Fatal("Online() should not be updated")
 	}
 }
 
@@ -223,10 +223,10 @@ func TestConfigLoadIdentityFailureDoesNotPublish(t *testing.T) {
 	if got != nil {
 		t.Fatal("LoadIdentity() should return nil configuration")
 	}
-	if m.OnlineConfig != nil {
-		t.Fatal("OnlineConfig should not be updated after failed load")
+	if m.Online() != nil {
+		t.Fatal("Online() should not be updated after failed load")
 	}
-	if m.ObservedConfig != nil {
-		t.Fatal("ObservedConfig should not be updated after failed load")
+	if m.Observed() != nil {
+		t.Fatal("Observed() should not be updated after failed load")
 	}
 }
