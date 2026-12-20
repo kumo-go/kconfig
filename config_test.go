@@ -710,7 +710,8 @@ func TestConfigManagerDump(t *testing.T) {
 	m := Config{}
 
 	conf := newManagerTestConfig(t, "config")
-	conf.SetString("name", "kumo")
+	st := conf.LoadString("name: kumo\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
 
 	got, st := m.Dump(conf)
 	requireManagerStatusOK(t, st)
@@ -750,12 +751,13 @@ func TestConfigManagerDumpFile(t *testing.T) {
 	m := Config{}
 
 	conf := newManagerTestConfig(t, "config")
-	conf.SetString("name", "kumo")
+	st := conf.LoadString("name: kumo\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
 
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
 
-	st := m.DumpFile(path, conf)
+	st = m.DumpFile(path, conf)
 	requireManagerStatusOK(t, st)
 
 	content, err := os.ReadFile(path)
@@ -795,11 +797,12 @@ func TestConfigManagerDumpFileExact(t *testing.T) {
 	m := Config{}
 
 	conf := newManagerTestConfig(t, "config")
-	conf.SetString("name", "kumo")
+	st := conf.LoadString("name: kumo\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
 
 	path := filepath.Join(t.TempDir(), "config.data")
 
-	st := m.DumpFileExact(path, conf)
+	st = m.DumpFileExact(path, conf)
 	requireManagerStatusOK(t, st)
 
 	content, err := os.ReadFile(path)

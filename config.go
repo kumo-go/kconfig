@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 //
-//
 
 package kconfig
 
@@ -432,6 +431,12 @@ func (m *Config) loadIdentity(
 		)
 	}
 
+	// Create an independent configuration for the caller.
+	returnConfig, st := cloneConfig(result)
+	if !st.Ok() {
+		return nil, st
+	}
+
 	// Commit the initial configuration to the Observer.
 	st = observer.ApplyStandard(observe.Item{
 		Standard:  observer.Standard(),
@@ -446,7 +451,7 @@ func (m *Config) loadIdentity(
 	m.onlineConfig = result
 	m.observer = observer
 
-	return result, status.OkStatus()
+	return returnConfig, status.OkStatus()
 }
 
 // OnLoad processes the initial configuration.
