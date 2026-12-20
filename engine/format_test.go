@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestYML(t *testing.T) {
 	v := New()
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 
 	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading YAML data")
@@ -21,7 +22,7 @@ func TestYML(t *testing.T) {
 func TestJSON(t *testing.T) {
 	v := New()
 
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 
 	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading JSON data")
@@ -31,7 +32,7 @@ func TestJSON(t *testing.T) {
 
 func TestTOML(t *testing.T) {
 	v := New()
-	v.SetConfigType("toml")
+	v.SetConfigType(identity.TomlType)
 
 	st := v.ReadConfig(bytes.NewBuffer(tomlExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading toml data")
@@ -41,7 +42,7 @@ func TestTOML(t *testing.T) {
 
 func TestDotEnv(t *testing.T) {
 	v := New()
-	v.SetConfigType("env")
+	v.SetConfigType(identity.EnvType)
 
 	st := v.ReadConfig(bytes.NewBuffer(dotenvExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading env data")

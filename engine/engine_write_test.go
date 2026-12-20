@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/kconfig/internal/testutil"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
@@ -14,56 +15,56 @@ func TestWriteConfig(t *testing.T) {
 	fs := afero.NewMemMapFs()
 	testCases := map[string]struct {
 		configName      string
-		inConfigType    string
-		outConfigType   string
+		inConfigType    identity.ConfigType
+		outConfigType   identity.ConfigType
 		fileName        string
 		input           []byte
 		expectedContent []byte
 	}{
 		"json with file extension": {
 			configName:      "c",
-			inConfigType:    "json",
-			outConfigType:   "json",
+			inConfigType:    identity.JsonType,
+			outConfigType:   identity.JsonType,
 			fileName:        "c.json",
 			input:           jsonExample,
 			expectedContent: jsonWriteExpected,
 		},
 		"json without file extension": {
 			configName:      "c",
-			inConfigType:    "json",
-			outConfigType:   "json",
+			inConfigType:    identity.JsonType,
+			outConfigType:   identity.JsonType,
 			fileName:        "c",
 			input:           jsonExample,
 			expectedContent: jsonWriteExpected,
 		},
 		"json with file extension and mismatch type": {
 			configName:      "c",
-			inConfigType:    "json",
-			outConfigType:   "hcl",
+			inConfigType:    identity.JsonType,
+			outConfigType:   identity.HclType,
 			fileName:        "c.json",
 			input:           jsonExample,
 			expectedContent: jsonWriteExpected,
 		},
 		"yaml with file extension": {
 			configName:      "c",
-			inConfigType:    "yaml",
-			outConfigType:   "yaml",
+			inConfigType:    identity.YamlType,
+			outConfigType:   identity.YamlType,
 			fileName:        "c.yaml",
 			input:           yamlExample,
 			expectedContent: yamlWriteExpected,
 		},
 		"yaml without file extension": {
 			configName:      "c",
-			inConfigType:    "yaml",
-			outConfigType:   "yaml",
+			inConfigType:    identity.YamlType,
+			outConfigType:   identity.YamlType,
 			fileName:        "c",
 			input:           yamlExample,
 			expectedContent: yamlWriteExpected,
 		},
 		"yaml with file extension and mismatch type": {
 			configName:      "c",
-			inConfigType:    "yaml",
-			outConfigType:   "json",
+			inConfigType:    identity.YamlType,
+			outConfigType:   identity.JsonType,
 			fileName:        "c.yaml",
 			input:           yamlExample,
 			expectedContent: yamlWriteExpected,
@@ -95,19 +96,19 @@ func TestWriteConfigTOML(t *testing.T) {
 
 	testCases := map[string]struct {
 		configName string
-		configType string
+		configType identity.ConfigType
 		fileName   string
 		input      []byte
 	}{
 		"with file extension": {
 			configName: "c",
-			configType: "toml",
+			configType: identity.TomlType,
 			fileName:   "c.toml",
 			input:      tomlExample,
 		},
 		"without file extension": {
 			configName: "c",
-			configType: "toml",
+			configType: identity.TomlType,
 			fileName:   "c",
 			input:      tomlExample,
 		},
@@ -146,19 +147,19 @@ func TestWriteConfigDotEnv(t *testing.T) {
 	fs := afero.NewMemMapFs()
 	testCases := map[string]struct {
 		configName string
-		configType string
+		configType identity.ConfigType
 		fileName   string
 		input      []byte
 	}{
 		"with file extension": {
 			configName: "c",
-			configType: "env",
+			configType: identity.EnvType,
 			fileName:   "c.env",
 			input:      dotenvExample,
 		},
 		"without file extension": {
 			configName: "c",
-			configType: "env",
+			configType: identity.EnvType,
 			fileName:   "c",
 			input:      dotenvExample,
 		},
@@ -204,7 +205,7 @@ func TestSafeWriteConfig(t *testing.T) {
 	v.SetFs(fs)
 	v.AddConfigPath("/test")
 	v.SetConfigName("c")
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 
 	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
 	require.True(t, st.Ok(), st.Error())
@@ -222,7 +223,7 @@ func TestSafeWriteConfigWithMissingConfigPath(t *testing.T) {
 	fs := afero.NewMemMapFs()
 	v.SetFs(fs)
 	v.SetConfigName("c")
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 
 	st := v.SafeWriteConfig()
 	require.False(t, st.Ok())
@@ -238,7 +239,7 @@ func TestSafeWriteConfigWithExistingFile(t *testing.T) {
 	v.SetFs(fs)
 	v.AddConfigPath("/test")
 	v.SetConfigName("c")
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 
 	st := v.SafeWriteConfig()
 	require.False(t, st.Ok())
@@ -248,7 +249,7 @@ func TestSafeWriteAsConfig(t *testing.T) {
 	v := New()
 	fs := afero.NewMemMapFs()
 	v.SetFs(fs)
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 
 	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
 	require.True(t, st.Ok(), st.Error())
@@ -280,7 +281,7 @@ func TestWriteHiddenFile(t *testing.T) {
 
 	v.SetFs(fs)
 	v.SetConfigName(".config")
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 	v.AddConfigPath("/test")
 
 	st := v.ReadInConfig()

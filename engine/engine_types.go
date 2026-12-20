@@ -70,11 +70,10 @@ type Engine struct {
 	// Name of file to look for inside the path
 	configName        string
 	configFile        string
-	configType        string
 	configPermissions os.FileMode
 	envPrefix         string
 
-	confType identity.ConfigType
+	configType identity.ConfigType
 
 	automaticEnvApplied bool
 	envKeyReplacer      StringReplacer

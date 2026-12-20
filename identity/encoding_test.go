@@ -19,7 +19,6 @@ import (
 	"testing"
 
 	"github.com/kumo-go/status"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -37,86 +36,68 @@ func (codec) Decode(_ []byte, _ map[string]any) status.Status {
 func TestDefaultCodecRegistry(t *testing.T) {
 	t.Run("OK", func(t *testing.T) {
 		registry := NewCodecRegistry()
-
 		c := codec{}
 
 		st := registry.RegisterCodec("myformat", c)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 
-		encoder, st := registry.Encoder("myformat")
-		require.True(t, st.Ok(), "unexpected status: %v", st)
+		configType, ok := ConfigTypeFromExt("myformat")
+		require.True(t, ok)
 
+		encoder, st := registry.Encoder(configType)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
 		assert.Equal(t, c, encoder)
 
-		decoder, st := registry.Decoder("myformat")
+		decoder, st := registry.Decoder(configType)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
-
 		assert.Equal(t, c, decoder)
 	})
 
 	t.Run("CodecNotFound", func(t *testing.T) {
 		registry := NewCodecRegistry()
 
-		_, st := registry.Encoder("myformat")
+		_, st := registry.Encoder(PropertiesType)
 		require.False(t, st.Ok())
 
-		_, st = registry.Decoder("myformat")
+		_, st = registry.Decoder(PropertiesType)
 		require.False(t, st.Ok())
 	})
 
 	t.Run("FormatIsCaseInsensitive", func(t *testing.T) {
 		registry := NewCodecRegistry()
-
 		c := codec{}
 
 		st := registry.RegisterCodec("MYFORMAT", c)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 
-		{
-			encoder, st := registry.Encoder("myformat")
-			require.True(t, st.Ok(), "unexpected status: %v", st)
+		configType, ok := ConfigTypeFromExt("myformat")
+		require.True(t, ok)
 
-			assert.Equal(t, c, encoder)
-		}
+		encoder, st := registry.Encoder(configType)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+		assert.Equal(t, c, encoder)
 
-		{
-			encoder, st := registry.Encoder("MYFORMAT")
-			require.True(t, st.Ok(), "unexpected status: %v", st)
-
-			assert.Equal(t, c, encoder)
-		}
-
-		{
-			decoder, st := registry.Decoder("myformat")
-			require.True(t, st.Ok(), "unexpected status: %v", st)
-
-			assert.Equal(t, c, decoder)
-		}
-
-		{
-			decoder, st := registry.Decoder("MYFORMAT")
-			require.True(t, st.Ok(), "unexpected status: %v", st)
-
-			assert.Equal(t, c, decoder)
-		}
+		decoder, st := registry.Decoder(configType)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+		assert.Equal(t, c, decoder)
 	})
 
 	t.Run("OverrideDefault", func(t *testing.T) {
 		registry := NewCodecRegistry()
-
 		c := codec{}
+
+		configType, ok := ConfigTypeFromExt("yaml")
+		require.True(t, ok)
 
 		st := registry.RegisterCodec("yaml", c)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 
-		encoder, st := registry.Encoder("yaml")
+		encoder, st := registry.Encoder(configType)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
-
 		assert.Equal(t, c, encoder)
 
-		decoder, st := registry.Decoder("yaml")
+		decoder, st := registry.Decoder(configType)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
-
 		assert.Equal(t, c, decoder)
 	})
 }
@@ -316,11 +297,11 @@ func TestDefaultCodecRegistryCustomFormat(t *testing.T) {
 		assert.NotEqual(t, UnknownType, configType)
 		assert.NotEqual(t, UnknownRealType, realType)
 
-		encoder, st := registry.Encoder(ext)
+		encoder, st := registry.Encoder(configType)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 		assert.Equal(t, c, encoder)
 
-		decoder, st := registry.Decoder(ext)
+		decoder, st := registry.Decoder(configType)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 		assert.Equal(t, c, decoder)
 	})
@@ -337,7 +318,10 @@ func TestDefaultCodecRegistryCustomFormat(t *testing.T) {
 		st = registry.RegisterCodec(ext, c)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 
-		encoder, st := registry.Encoder(ext)
+		configType, ok := ConfigTypeFromExt(ext)
+		require.True(t, ok)
+
+		encoder, st := registry.Encoder(configType)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 		assert.Equal(t, c, encoder)
 	})
@@ -349,11 +333,14 @@ func TestDefaultCodecRegistryCustomFormat(t *testing.T) {
 		st := registry.RegisterCodec("CustomCaseFormat", c)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 
-		encoder, st := registry.Encoder("customcaseformat")
+		configType, ok := ConfigTypeFromExt("customcaseformat")
+		require.True(t, ok)
+
+		encoder, st := registry.Encoder(configType)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 		assert.Equal(t, c, encoder)
 
-		decoder, st := registry.Decoder("CUSTOMCASEFORMAT")
+		decoder, st := registry.Decoder(configType)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 		assert.Equal(t, c, decoder)
 	})
@@ -365,7 +352,10 @@ func TestDefaultCodecRegistryCustomFormat(t *testing.T) {
 		st := registry.RegisterCodec(".custom-dot-format", c)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 
-		encoder, st := registry.Encoder("custom-dot-format")
+		configType, ok := ConfigTypeFromExt("custom-dot-format")
+		require.True(t, ok)
+
+		encoder, st := registry.Encoder(configType)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 		assert.Equal(t, c, encoder)
 	})
@@ -403,7 +393,7 @@ func TestDefaultCodecRegistryCustomFormat(t *testing.T) {
 		assert.Equal(t, beforeType, afterType)
 		assert.Equal(t, beforeRealType, afterRealType)
 
-		encoder, st := registry.Encoder("yaml")
+		encoder, st := registry.Encoder(afterType)
 		require.True(t, st.Ok(), "unexpected status: %v", st)
 		assert.Equal(t, c, encoder)
 	})

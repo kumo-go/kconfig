@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/kconfig/internal/testutil"
 	"github.com/sagikazarmark/locafero"
 	"github.com/spf13/afero"
@@ -120,7 +121,7 @@ func TestGetConfigFile(t *testing.T) {
 		v.SetFs(fs)
 		v.AddConfigPath("/etc/viper")
 		v.SetConfigName(".dotfilenoext")
-		v.SetConfigType("yaml")
+		v.SetConfigType(identity.YamlType)
 
 		filename, st := v.getConfigFile()
 		assert.Equal(t, testutil.AbsFilePath(t, "/etc/viper/.dotfilenoext"), filename)
@@ -305,7 +306,7 @@ func TestReadInConfig(t *testing.T) {
 func TestReadConfig(t *testing.T) {
 	t.Run("ok", func(t *testing.T) {
 		v := New()
-		v.SetConfigType("yaml")
+		v.SetConfigType(identity.YamlType)
 		st := v.ReadConfig(bytes.NewBuffer(yamlExample))
 		require.True(t, st.Ok())
 		t.Log(v.AllKeys())

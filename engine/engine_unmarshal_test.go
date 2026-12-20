@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/go-viper/mapstructure/v2"
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -16,10 +17,10 @@ import (
 
 func TestUnmarshaling(t *testing.T) {
 	v := New()
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 	r := bytes.NewReader(yamlExample)
 
-	st := v.unmarshalReader(r, v.config)
+	st := v.unmarshalReader(r, v.config, v.configType)
 	require.True(t, st.Ok())
 
 	assert.True(t, v.InConfig("name"))
@@ -35,7 +36,7 @@ func TestUnmarshaling(t *testing.T) {
 func TestUnmarshalExact(t *testing.T) {
 	v := New()
 	target := &testUnmarshalExtra{}
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 	r := bytes.NewReader(yamlExampleWithExtras)
 	st := v.ReadConfig(r)
 	require.True(t, st.Ok())
@@ -284,7 +285,7 @@ func TestUnmarshalWithAutomaticEnv(t *testing.T) {
 
 func TestUnwrapParseErrors(t *testing.T) {
 	v := New()
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 
 	st := v.ReadConfig(bytes.NewBuffer(yamlInvalid))
 	assert.False(t, st.Ok(), "expected invalid YAML to return a failure status")
@@ -307,7 +308,7 @@ func TestParseNested(t *testing.T) {
    [parent.nested]
    delay="200ms"
 `
-	initConfig("toml", config, v)
+	initConfig(identity.TomlType, config, v)
 
 	var items []item
 	st := v.UnmarshalKey("parent", &items)

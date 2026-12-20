@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -97,7 +98,7 @@ func TestAllKeysWithEnv(t *testing.T) {
 
 func TestIsSet(t *testing.T) {
 	v := New()
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 
 	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
 	require.True(t, st.Ok(), st.Error())
@@ -143,7 +144,7 @@ func TestIsSet(t *testing.T) {
 
 func TestSub(t *testing.T) {
 	v := New()
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 
 	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
 	require.True(t, st.Ok(), st.Error())
@@ -169,9 +170,9 @@ func TestSub(t *testing.T) {
 
 func TestSubWithKeyDelimiter(t *testing.T) {
 	v := NewWithOptions(KeyDelimiter("::"))
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 	r := strings.NewReader(string(yamlExampleWithDot))
-	st := v.unmarshalReader(r, v.config)
+	st := v.unmarshalReader(r, v.config, v.configType)
 	require.True(t, st.Ok(), st.Error())
 
 	subv := v.Sub("emails")
@@ -180,10 +181,10 @@ func TestSubWithKeyDelimiter(t *testing.T) {
 
 func TestKeyDelimiter(t *testing.T) {
 	v := NewWithOptions(KeyDelimiter("::"))
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 	r := strings.NewReader(string(yamlExampleWithDot))
 
-	st := v.unmarshalReader(r, v.config)
+	st := v.unmarshalReader(r, v.config, v.configType)
 	require.True(t, st.Ok(), st.Error())
 
 	values := map[string]any{
@@ -228,10 +229,10 @@ func TestKeyDelimiter(t *testing.T) {
 
 func TestSliceIndexAccess(t *testing.T) {
 	v := New()
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 	r := strings.NewReader(string(yamlDeepNestedSlices))
 
-	st := v.unmarshalReader(r, v.config)
+	st := v.unmarshalReader(r, v.config, v.configType)
 	require.True(t, st.Ok(), st.Error())
 
 	assert.Equal(t, "The Expanse", mustGetString(t, v, "tv.0.title"))

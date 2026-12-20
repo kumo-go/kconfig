@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -104,13 +105,13 @@ func TestFindsNestedKeys(t *testing.T) {
 func TestDotParameter(t *testing.T) {
 	v := New()
 
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 
 	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading YAML data")
 
 	r := bytes.NewReader([]byte(`{ "batters.batter": [ { "type": "Small" } ] }`))
-	st = v.unmarshalReader(r, v.config)
+	st = v.unmarshalReader(r, v.config, v.configType)
 	require.True(t, st.Ok(), st.Error())
 
 	actual := v.Get("batters.batter")
@@ -120,10 +121,10 @@ func TestDotParameter(t *testing.T) {
 
 func TestCaseInsensitive(t *testing.T) {
 	for _, config := range []struct {
-		typ     string
+		typ     identity.ConfigType
 		content string
 	}{
-		{"yaml", `
+		{identity.YamlType, `
 aBcD: 1
 eF:
   gH: 2
@@ -134,7 +135,7 @@ eF:
       Q: 5
       R: 6
 `},
-		{"json", `{
+		{identity.JsonType, `{
   "aBcD": 1,
   "eF": {
     "iJk": 3,
@@ -148,7 +149,7 @@ eF:
     "gH": 2
   }
 }`},
-		{"toml", `aBcD = 1
+		{identity.TomlType, `aBcD = 1
 [eF]
 gH = 2
 iJk = 3

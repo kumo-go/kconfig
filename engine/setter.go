@@ -170,16 +170,13 @@ func (v *Engine) SetConfigName(in string) {
 
 // SetConfigType sets the type of the configuration returned by the
 // remote source, e.g. "json".
-func SetConfigType(in string) { v.SetConfigType(in) }
+func SetConfigType(in identity.ConfigType) { v.SetConfigType(in) }
 
-func (v *Engine) SetConfigType(in string) {
-	if in != "" {
+func (v *Engine) SetConfigType(in identity.ConfigType) {
+	if in != identity.AutoDetectType {
 		v.configType = in
 	}
-}
 
-func (v *Engine) SetConfType(in identity.ConfigType) {
-	v.confType = in
 }
 
 // SetConfigPermissions sets the permissions for the config file.

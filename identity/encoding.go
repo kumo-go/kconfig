@@ -11,7 +11,6 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-//
 
 package identity
 
@@ -35,7 +34,7 @@ type Encoder interface {
 	Encode(v map[string]any) ([]byte, status.Status)
 }
 
-// Decoder decodes the contents of a byte slice into Engine's internal data structures.
+// Decoder decodes a byte slice into Engine's internal data structures.
 type Decoder interface {
 	Decode(b []byte, v map[string]any) status.Status
 }
@@ -46,14 +45,14 @@ type Codec interface {
 	Decoder
 }
 
-// EncoderRegistry returns an Encoder for a given format.
+// EncoderRegistry returns an Encoder for a given ConfigType.
 type EncoderRegistry interface {
-	Encoder(format string) (Encoder, status.Status)
+	Encoder(format ConfigType) (Encoder, status.Status)
 }
 
-// DecoderRegistry returns a Decoder for a given format.
+// DecoderRegistry returns a Decoder for a given ConfigType.
 type DecoderRegistry interface {
-	Decoder(format string) (Decoder, status.Status)
+	Decoder(format ConfigType) (Decoder, status.Status)
 }
 
 // CodecRegistry combines EncoderRegistry and DecoderRegistry interfaces.
@@ -62,23 +61,7 @@ type CodecRegistry interface {
 	DecoderRegistry
 }
 
-// TypedEncoderRegistry returns an Encoder for a given ConfigType.
-type TypedEncoderRegistry interface {
-	EncoderByType(format ConfigType) (Encoder, status.Status)
-}
-
-// TypedDecoderRegistry returns a Decoder for a given ConfigType.
-type TypedDecoderRegistry interface {
-	DecoderByType(format ConfigType) (Decoder, status.Status)
-}
-
-// TypedCodecRegistry combines typed encoder and decoder registries.
-type TypedCodecRegistry interface {
-	TypedEncoderRegistry
-	TypedDecoderRegistry
-}
-
-// DefaultCodecRegistry is a simple implementation of CodecRegistry.
+// DefaultCodecRegistry is the default implementation of CodecRegistry.
 type DefaultCodecRegistry struct {
 	codecs map[ConfigRealType]Codec
 
@@ -86,7 +69,7 @@ type DefaultCodecRegistry struct {
 	once sync.Once
 }
 
-// NewCodecRegistry returns a new CodecRegistry.
+// NewCodecRegistry creates a new CodecRegistry.
 func NewCodecRegistry() *DefaultCodecRegistry {
 	r := &DefaultCodecRegistry{}
 	r.init()
@@ -99,11 +82,14 @@ func (r *DefaultCodecRegistry) init() {
 	})
 }
 
-// RegisterCodec registers a custom Codec using the legacy string format.
+// RegisterCodec registers a custom Codec using a configuration extension.
 //
 // If the extension is not registered, a new ConfigType and ConfigRealType
 // are allocated and registered automatically.
-func (r *DefaultCodecRegistry) RegisterCodec(format string, codec Codec) status.Status {
+func (r *DefaultCodecRegistry) RegisterCodec(
+	format string,
+	codec Codec,
+) status.Status {
 	if codec == nil {
 		return status.InvalidArgumentErrorf("codec is nil")
 	}
@@ -113,16 +99,10 @@ func (r *DefaultCodecRegistry) RegisterCodec(format string, codec Codec) status.
 		return status.InvalidArgumentErrorf("configuration format is empty")
 	}
 
-	var (
-		configType ConfigType
-		realType   ConfigRealType
-		ok         bool
-	)
-
-	configType, ok = ConfigTypeFromExt(ext)
+	configType, ok := ConfigTypeFromExt(ext)
 	if ok {
-		realType, ok = ConfigRealTypeFromExt(ext)
-		if !ok {
+		realType, exists := ConfigRealTypeFromExt(ext)
+		if !exists {
 			return status.InvalidArgumentErrorf(
 				"configuration format %q has no real type",
 				ext,
@@ -137,7 +117,8 @@ func (r *DefaultCodecRegistry) RegisterCodec(format string, codec Codec) status.
 		}
 	} else {
 		var err error
-		configType, realType, err = registerCustomConfigExt(ext)
+
+		configType, _, err = registerCustomConfigExt(ext)
 		if err != nil {
 			return status.InvalidArgumentWrap(
 				fmt.Sprintf("register configuration extension %q", ext),
@@ -175,40 +156,15 @@ func (r *DefaultCodecRegistry) RegisterCodecByType(
 	return status.OkStatus()
 }
 
-// Encoder implements the legacy string-based EncoderRegistry API.
-func (r *DefaultCodecRegistry) Encoder(format string) (Encoder, status.Status) {
-	configType, ok := ConfigTypeFromExt(normalizeConfigExt(format))
-	if !ok {
-		return nil, status.InvalidArgumentErrorf(
-			"unsupported configuration format %q",
-			format,
-		)
-	}
-
-	return r.EncoderByType(configType)
-}
-
-// Decoder implements the legacy string-based DecoderRegistry API.
-func (r *DefaultCodecRegistry) Decoder(format string) (Decoder, status.Status) {
-	configType, ok := ConfigTypeFromExt(normalizeConfigExt(format))
-	if !ok {
-		return nil, status.InvalidArgumentErrorf(
-			"unsupported configuration format %q",
-			format,
-		)
-	}
-
-	return r.DecoderByType(configType)
-}
-
-// EncoderByType implements TypedEncoderRegistry.
-func (r *DefaultCodecRegistry) EncoderByType(
+// Encoder returns an Encoder for the given ConfigType.
+func (r *DefaultCodecRegistry) Encoder(
 	format ConfigType,
 ) (Encoder, status.Status) {
 	codec, ok, st := r.codec(format)
 	if !st.Ok() {
 		return nil, st
 	}
+
 	if !ok {
 		return nil, status.NotFoundErrorf(
 			"encoder not found for configuration type %d",
@@ -219,14 +175,15 @@ func (r *DefaultCodecRegistry) EncoderByType(
 	return codec, status.OkStatus()
 }
 
-// DecoderByType implements TypedDecoderRegistry.
-func (r *DefaultCodecRegistry) DecoderByType(
+// Decoder returns a Decoder for the given ConfigType.
+func (r *DefaultCodecRegistry) Decoder(
 	format ConfigType,
 ) (Decoder, status.Status) {
 	codec, ok, st := r.codec(format)
 	if !st.Ok() {
 		return nil, st
 	}
+
 	if !ok {
 		return nil, status.NotFoundErrorf(
 			"decoder not found for configuration type %d",
@@ -238,7 +195,9 @@ func (r *DefaultCodecRegistry) DecoderByType(
 }
 
 // configRealTypeFromConfigType resolves the real encoding type of a ConfigType.
-func configRealTypeFromConfigType(format ConfigType) (ConfigRealType, bool) {
+func configRealTypeFromConfigType(
+	format ConfigType,
+) (ConfigRealType, bool) {
 	configExtMu.RLock()
 	defer configExtMu.RUnlock()
 
@@ -271,13 +230,13 @@ func configRealTypeFromConfigType(format ConfigType) (ConfigRealType, bool) {
 func (r *DefaultCodecRegistry) codec(
 	format ConfigType,
 ) (Codec, bool, status.Status) {
-	if format == AutoDetectType {
+	switch format {
+	case AutoDetectType:
 		return nil, false, status.InvalidArgumentErrorf(
 			"auto-detect configuration type is not supported",
 		)
-	}
 
-	if format == UnknownType {
+	case UnknownType:
 		return nil, false, status.InvalidArgumentErrorf(
 			"unknown configuration type",
 		)
@@ -320,8 +279,10 @@ func (r *DefaultCodecRegistry) codec(
 		switch format {
 		case IniType:
 			return iniCodec{dotKeys: false}, true, status.OkStatus()
+
 		case IniDotType:
 			return iniCodec{dotKeys: true}, true, status.OkStatus()
+
 		default:
 			return nil, false, status.InvalidArgumentErrorf(
 				"unsupported INI configuration type %d",
@@ -353,7 +314,9 @@ var customConfigExtMu sync.Mutex
 //
 // The new ConfigType and ConfigRealType are allocated after the largest
 // values currently present in supportedExts.
-func registerCustomConfigExt(ext string) (ConfigType, ConfigRealType, error) {
+func registerCustomConfigExt(
+	ext string,
+) (ConfigType, ConfigRealType, error) {
 	customConfigExtMu.Lock()
 	defer customConfigExtMu.Unlock()
 
@@ -367,8 +330,12 @@ func registerCustomConfigExt(ext string) (ConfigType, ConfigRealType, error) {
 		realType, exists := ConfigRealTypeFromExt(ext)
 		if !exists {
 			return AutoDetectType, UnknownRealType,
-				fmt.Errorf("configuration extension %q has no real type", ext)
+				fmt.Errorf(
+					"configuration extension %q has no real type",
+					ext,
+				)
 		}
+
 		return configType, realType, nil
 	}
 
@@ -383,6 +350,7 @@ func registerCustomConfigExt(ext string) (ConfigType, ConfigRealType, error) {
 		if value.t > maxConfigType {
 			maxConfigType = value.t
 		}
+
 		if value.real > maxRealType {
 			maxRealType = value.real
 		}
@@ -411,40 +379,57 @@ func registerCustomConfigExt(ext string) (ConfigType, ConfigRealType, error) {
 }
 
 // iniCodec implements the INI encoding format.
+//
 // When dotKeys is enabled, dotted keys are expanded into nested maps.
 type iniCodec struct {
 	dotKeys bool
 }
 
-func (c iniCodec) Decode(data []byte, target map[string]any) status.Status {
+func (c iniCodec) Decode(
+	data []byte,
+	target map[string]any,
+) status.Status {
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	section := ""
 
 	for lineNumber := 1; scanner.Scan(); lineNumber++ {
 		line := strings.TrimSpace(scanner.Text())
 
-		if line == "" || strings.HasPrefix(line, ";") || strings.HasPrefix(line, "#") {
+		if line == "" ||
+			strings.HasPrefix(line, ";") ||
+			strings.HasPrefix(line, "#") {
 			continue
 		}
 
-		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+		if strings.HasPrefix(line, "[") &&
+			strings.HasSuffix(line, "]") {
 			section = strings.TrimSpace(line[1 : len(line)-1])
 			if section == "" {
-				return status.InvalidArgumentErrorf("line %d: empty section name", lineNumber)
+				return status.InvalidArgumentErrorf(
+					"line %d: empty section name",
+					lineNumber,
+				)
 			}
+
 			continue
 		}
 
 		index := strings.IndexAny(line, "=:")
 		if index < 0 {
-			return status.InvalidArgumentErrorf("line %d: invalid INI entry", lineNumber)
+			return status.InvalidArgumentErrorf(
+				"line %d: invalid INI entry",
+				lineNumber,
+			)
 		}
 
 		key := strings.TrimSpace(line[:index])
 		value := strings.TrimSpace(line[index+1:])
 
 		if key == "" {
-			return status.InvalidArgumentErrorf("line %d: empty key", lineNumber)
+			return status.InvalidArgumentErrorf(
+				"line %d: empty key",
+				lineNumber,
+			)
 		}
 
 		value = decodeINIValue(value)
@@ -456,14 +441,22 @@ func (c iniCodec) Decode(data []byte, target map[string]any) status.Status {
 
 		if c.dotKeys {
 			if st := setINIDottedValue(target, fullKey, value); !st.Ok() {
-				return status.InvalidArgumentWrap(fmt.Sprintf("line %d: %s", lineNumber, st.Message()), st)
+				return status.InvalidArgumentWrap(
+					fmt.Sprintf("line %d: %s", lineNumber, st.Message()),
+					st,
+				)
 			}
-		} else if section != "" {
+
+			continue
+		}
+
+		if section != "" {
 			sectionMap, ok := target[section].(map[string]any)
 			if !ok {
 				sectionMap = make(map[string]any)
 				target[section] = sectionMap
 			}
+
 			sectionMap[key] = value
 		} else {
 			target[key] = value
@@ -488,14 +481,21 @@ func decodeINIValue(value string) string {
 	return value
 }
 
-func setINIDottedValue(target map[string]any, key string, value any) status.Status {
+func setINIDottedValue(
+	target map[string]any,
+	key string,
+	value any,
+) status.Status {
 	parts := strings.Split(key, ".")
 	current := target
 
 	for _, part := range parts[:len(parts)-1] {
 		part = strings.TrimSpace(part)
 		if part == "" {
-			return status.InvalidArgumentErrorf("invalid dotted key %q", key)
+			return status.InvalidArgumentErrorf(
+				"invalid dotted key %q",
+				key,
+			)
 		}
 
 		next, ok := current[part].(map[string]any)
@@ -503,25 +503,32 @@ func setINIDottedValue(target map[string]any, key string, value any) status.Stat
 			next = make(map[string]any)
 			current[part] = next
 		}
+
 		current = next
 	}
 
 	last := strings.TrimSpace(parts[len(parts)-1])
 	if last == "" {
-		return status.InvalidArgumentErrorf("invalid dotted key %q", key)
+		return status.InvalidArgumentErrorf(
+			"invalid dotted key %q",
+			key,
+		)
 	}
 
 	current[last] = value
 	return status.OkStatus()
 }
 
-func (c iniCodec) Encode(values map[string]any) ([]byte, status.Status) {
+func (c iniCodec) Encode(
+	values map[string]any,
+) ([]byte, status.Status) {
 	var buf bytes.Buffer
 
 	keys := make([]string, 0, len(values))
 	for key := range values {
 		keys = append(keys, key)
 	}
+
 	sort.Strings(keys)
 
 	for _, key := range keys {
@@ -534,10 +541,16 @@ func (c iniCodec) Encode(values map[string]any) ([]byte, status.Status) {
 			for childKey := range nested {
 				childKeys = append(childKeys, childKey)
 			}
+
 			sort.Strings(childKeys)
 
 			for _, childKey := range childKeys {
-				fmt.Fprintf(&buf, "%s = %v\n", childKey, nested[childKey])
+				fmt.Fprintf(
+					&buf,
+					"%s = %v\n",
+					childKey,
+					nested[childKey],
+				)
 			}
 
 			buf.WriteByte('\n')

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,7 +17,7 @@ func TestDefault(t *testing.T) {
 	v.SetDefault("clothing.jacket", "slacks")
 	assert.Equal(t, "slacks", v.Get("clothing.jacket"))
 
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
 	require.True(t, st.Ok(), st.Error())
 
@@ -48,7 +49,7 @@ func TestAliases(t *testing.T) {
 func TestAliasInConfigFile(t *testing.T) {
 	v := New()
 
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 
 	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading YAML data")
@@ -108,7 +109,7 @@ clothing:
   pants:
     size: large
 `
-	initConfig("yaml", config, v)
+	initConfig(identity.YamlType, config, v)
 
 	assert.Equal(t, "steve", mustGetString(t, v, "name"))
 

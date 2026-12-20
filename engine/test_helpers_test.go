@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/spf13/cast"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -58,32 +59,32 @@ var remoteExample = []byte(`{
 
 func initConfigs(v *Engine) {
 	var r io.Reader
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 	r = bytes.NewReader(yamlExample)
-	v.unmarshalReader(r, v.config)
+	v.unmarshalReader(r, v.config, v.configType)
 
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 	r = bytes.NewReader(jsonExample)
-	v.unmarshalReader(r, v.config)
+	v.unmarshalReader(r, v.config, v.configType)
 
-	v.SetConfigType("toml")
+	v.SetConfigType(identity.TomlType)
 	r = bytes.NewReader(tomlExample)
-	v.unmarshalReader(r, v.config)
+	v.unmarshalReader(r, v.config, v.configType)
 
-	v.SetConfigType("env")
+	v.SetConfigType(identity.EnvType)
 	r = bytes.NewReader(dotenvExample)
-	v.unmarshalReader(r, v.config)
+	v.unmarshalReader(r, v.config, v.configType)
 
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 	remote := bytes.NewReader(remoteExample)
-	v.unmarshalReader(remote, v.kvstore)
+	v.unmarshalReader(remote, v.kvstore, v.configType)
 }
 
-func initConfig(typ, config string, v *Engine) {
+func initConfig(typ identity.ConfigType, config string, v *Engine) {
 	v.SetConfigType(typ)
 	r := strings.NewReader(config)
 
-	if st := v.unmarshalReader(r, v.config); !st.Ok() {
+	if st := v.unmarshalReader(r, v.config, v.configType); !st.Ok() {
 		panic(st)
 	}
 }
@@ -209,7 +210,7 @@ var jsonMergeExampleSrc = []byte(`
 }
 `)
 
-func doTestCaseInsensitive(t *testing.T, typ, config string) {
+func doTestCaseInsensitive(t *testing.T, typ identity.ConfigType, config string) {
 	v := New()
 	initConfig(typ, config, v)
 	v.Set("RfD", true)

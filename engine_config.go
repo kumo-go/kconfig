@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/kumo-go/kconfig/engine"
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/status"
 )
 
@@ -178,8 +179,8 @@ func (c *engineConfig) View() ConfigView {
 // LoadFile loads configuration from a file.
 func (c *engineConfig) LoadFile(path string) status.Status {
 	configType := detectConfigTypeFromPath(path)
-	if configType == "" {
-		configType = "yaml"
+	if configType == identity.AutoDetectType {
+		configType = identity.YamlType
 	}
 
 	c.v.SetConfigFile(path)
@@ -191,7 +192,7 @@ func (c *engineConfig) LoadFile(path string) status.Status {
 // LoadString loads configuration from a string.
 func (c *engineConfig) LoadString(content string) status.Status {
 	configType := detectConfigType(content)
-	if configType == "" {
+	if configType == identity.AutoDetectType {
 		return status.InvalidArgumentErrorf("unable to detect configuration format")
 	}
 
@@ -226,49 +227,42 @@ func (c *engineConfig) SetString(key string, value string) {
 }
 
 // detectConfigType detects the configuration format from its content.
-func detectConfigType(content string) string {
+// detectConfigType detects the configuration type from its content.
+func detectConfigType(content string) identity.ConfigType {
 	content = strings.TrimSpace(content)
 	if content == "" {
-		return ""
+		return identity.UnknownType
 	}
 
 	switch {
 	case strings.HasPrefix(content, "{"),
 		strings.HasPrefix(content, "[{"):
-		return "json"
+		return identity.JsonType
 
 	case strings.HasPrefix(content, "["):
-		return "toml"
+		return identity.TomlType
 
 	default:
-		return "yaml"
+		return identity.YamlType
 	}
 }
 
 // detectConfigTypeFromPath detects the configuration format from its file extension.
-func detectConfigTypeFromPath(path string) string {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".json":
-		return "json"
-	case ".toml":
-		return "toml"
-	case ".yaml", ".yml":
-		return "yaml"
-	case ".ini":
-		return "ini"
-	case ".env":
-		return "env"
-	default:
-		return ""
+// detectConfigTypeFromPath detects the configuration type from its file extension.
+func detectConfigTypeFromPath(path string) identity.ConfigType {
+	configType, ok := identity.ConfigTypeFromExt(filepath.Ext(path))
+	if !ok {
+		return identity.UnknownType
 	}
+	return configType
 }
 
 // dumpEngineConfig encodes configuration using the selected format and writes it
 // to path. Unknown extensions default to YAML.
 func dumpEngineConfig(v *engine.Engine, path string) status.Status {
 	configType := detectConfigTypeFromPath(path)
-	if configType == "" {
-		configType = "yaml"
+	if configType == identity.AutoDetectType {
+		configType = identity.YamlType
 	}
 
 	v.SetConfigType(configType)

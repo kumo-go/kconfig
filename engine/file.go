@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/status"
 	"github.com/sagikazarmark/locafero"
 	"github.com/spf13/afero"
@@ -38,7 +39,7 @@ func (v *Engine) findConfigFile() (string, status.Status) {
 	if finder == nil && v.experimentalFinder {
 		var names []string
 
-		if v.configType != "" {
+		if v.configType != identity.AutoDetectType {
 			names = locafero.NameWithOptionalExtensions(v.configName, SupportedExts...)
 		} else {
 			names = locafero.NameWithExtensions(v.configName, SupportedExts...)
@@ -103,7 +104,7 @@ func (v *Engine) searchInPath(in string) (filename string) {
 		}
 	}
 
-	if v.configType != "" {
+	if v.configType != identity.AutoDetectType {
 		if b, st := exists(v.fs, filepath.Join(in, v.configName)); b {
 			return filepath.Join(in, v.configName)
 		} else if !st.Ok() {

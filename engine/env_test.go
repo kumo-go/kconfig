@@ -5,13 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestEnv(t *testing.T) {
 	v := New()
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 
 	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading json data")
@@ -35,7 +36,7 @@ func TestEnv(t *testing.T) {
 
 func TestMultipleEnv(t *testing.T) {
 	v := New()
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 
 	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading json data")
@@ -49,7 +50,7 @@ func TestMultipleEnv(t *testing.T) {
 
 func TestEmptyEnv(t *testing.T) {
 	v := New()
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 
 	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading json data")
@@ -65,7 +66,7 @@ func TestEmptyEnv(t *testing.T) {
 
 func TestEmptyEnv_Allowed(t *testing.T) {
 	v := New()
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 
 	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading json data")
@@ -83,7 +84,7 @@ func TestEmptyEnv_Allowed(t *testing.T) {
 
 func TestEnvPrefix(t *testing.T) {
 	v := New()
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 
 	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading json data")
@@ -144,7 +145,7 @@ func TestEnvKeyReplacer(t *testing.T) {
 
 func TestEnvSubConfig(t *testing.T) {
 	v := New()
-	v.SetConfigType("yaml")
+	v.SetConfigType(identity.YamlType)
 
 	st := v.ReadConfig(bytes.NewBuffer(yamlExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading json data")

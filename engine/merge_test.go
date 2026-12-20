@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestRemotePrecedence(t *testing.T) {
 	v := New()
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 
 	st := v.ReadConfig(bytes.NewBuffer(jsonExample))
 	require.True(t, st.Ok(), st.Error(), "Error reading json data")
@@ -18,7 +19,7 @@ func TestRemotePrecedence(t *testing.T) {
 	assert.Equal(t, "0001", v.Get("id"))
 
 	remote := bytes.NewReader(remoteExample)
-	st = v.unmarshalReader(remote, v.kvstore)
+	st = v.unmarshalReader(remote, v.kvstore, v.configType)
 	require.True(t, st.Ok(), st.Error(), "Error reading json data in to kvstore")
 
 	assert.Equal(t, "0001", v.Get("id"))
@@ -31,7 +32,7 @@ func TestRemotePrecedence(t *testing.T) {
 
 func TestMergeConfig(t *testing.T) {
 	v := New()
-	v.SetConfigType("yml")
+	v.SetConfigType(identity.YmlType)
 	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
 	require.True(t, st.Ok(), st.Error())
 
@@ -69,7 +70,7 @@ func TestMergeConfigWithSetConfigFile(t *testing.T) {
 
 func TestMergeConfigOverrideType(t *testing.T) {
 	v := New()
-	v.SetConfigType("json")
+	v.SetConfigType(identity.JsonType)
 	st := v.ReadConfig(bytes.NewBuffer(jsonMergeExampleTgt))
 	require.True(t, st.Ok(), st.Error())
 
@@ -82,7 +83,7 @@ func TestMergeConfigOverrideType(t *testing.T) {
 
 func TestMergeConfigNoMerge(t *testing.T) {
 	v := New()
-	v.SetConfigType("yml")
+	v.SetConfigType(identity.YmlType)
 	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
 	require.True(t, st.Ok(), st.Error())
 
@@ -103,7 +104,7 @@ func TestMergeConfigNoMerge(t *testing.T) {
 
 func TestMergeConfigMap(t *testing.T) {
 	v := New()
-	v.SetConfigType("yml")
+	v.SetConfigType(identity.YmlType)
 	st := v.ReadConfig(bytes.NewBuffer(yamlMergeExampleTgt))
 	require.True(t, st.Ok(), st.Error())
 
