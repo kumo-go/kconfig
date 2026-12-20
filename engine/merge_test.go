@@ -60,9 +60,10 @@ func TestMergeConfig(t *testing.T) {
 	assert.Equal(t, "bar", mustGetString(t, v, "fu"))
 }
 
-func TestMergeConfigWithSetConfigFile(t *testing.T) {
+func TestMergeConfigWithSetConfigType(t *testing.T) {
 	v := New()
-	v.SetConfigFile("config.yaml")
+	v.SetConfigType(identity.YamlType)
+
 	st := v.MergeConfig(bytes.NewBuffer(yamlMergeExampleSrc))
 	require.True(t, st.Ok(), st.Error())
 	assert.Equal(t, 45000, mustGetInt(t, v, "hello.pop"))

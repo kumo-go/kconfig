@@ -9,15 +9,12 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/status"
-	"github.com/spf13/afero"
 )
 
 // UnmarshalKey takes a single key and unmarshals it into a Struct.
@@ -157,61 +154,6 @@ func (v *Engine) UnmarshalExact(rawVal any, opts ...DecoderConfigOption) status.
 	return decode(v.getSettings(keys), config)
 }
 
-// ReadInConfig will discover and load the configuration file from disk
-// and key/value stores, searching in one of the defined paths.
-func ReadInConfig() status.Status {
-	return v.ReadInConfig()
-}
-
-func (v *Engine) ReadInConfig() status.Status {
-	v.logger.Info("attempting to read in config file")
-
-	filename, st := v.getConfigFile()
-	if !st.Ok() {
-		return st
-	}
-
-	configType := v.getConfigType()
-	if configType == identity.AutoDetectType || configType == identity.UnknownType {
-		return UnsupportedConfigError(fmt.Sprint(configType))
-	}
-
-	v.logger.Debug("reading file", "file", filename)
-
-	file, err := afero.ReadFile(v.fs, filename)
-	if err != nil {
-		return status.InternalWrap(err.Error(), err)
-	}
-
-	return v.readConfig(bytes.NewReader(file), configType)
-}
-
-// MergeInConfig merges a new configuration with an existing config.
-func MergeInConfig() status.Status {
-	return v.MergeInConfig()
-}
-
-func (v *Engine) MergeInConfig() status.Status {
-	v.logger.Info("attempting to merge in config file")
-
-	filename, st := v.getConfigFile()
-	if !st.Ok() {
-		return st
-	}
-
-	configType := v.getConfigType()
-	if configType == identity.AutoDetectType || configType == identity.UnknownType {
-		return UnsupportedConfigError(fmt.Sprint(configType))
-	}
-
-	file, err := afero.ReadFile(v.fs, filename)
-	if err != nil {
-		return status.InternalWrap(err.Error(), err)
-	}
-
-	return v.mergeConfig(bytes.NewReader(file), configType)
-}
-
 // ReadConfig will read a configuration file, setting existing keys to nil if
 // the key does not exist in the file.
 func ReadConfig(in io.Reader) status.Status {
@@ -280,51 +222,6 @@ func (v *Engine) MergeConfigMap(cfg map[string]any) status.Status {
 	return status.OkStatus()
 }
 
-// WriteConfig writes the current configuration to a file.
-func WriteConfig() status.Status {
-	return v.WriteConfig()
-}
-
-func (v *Engine) WriteConfig() status.Status {
-	filename, st := v.getConfigFile()
-	if !st.Ok() {
-		return st
-	}
-
-	return v.writeConfig(filename, true)
-}
-
-// SafeWriteConfig writes current configuration to file only if the file
-// does not exist.
-func SafeWriteConfig() status.Status {
-	return v.SafeWriteConfig()
-}
-
-func (v *Engine) SafeWriteConfig() status.Status {
-	if len(v.configPaths) < 1 {
-		err := fmt.Errorf("missing configuration for 'configPath'")
-		return status.InvalidArgumentWrap(err.Error(), err)
-	}
-
-	ext, ok := configTypeExtension(v.configType)
-	if !ok {
-		err := fmt.Errorf("config type could not be determined")
-		return status.InvalidArgumentWrap(err.Error(), err)
-	}
-
-	filename := filepath.Join(v.configPaths[0], v.configName+"."+ext)
-	return v.SafeWriteConfigAs(filename)
-}
-
-// WriteConfigAs writes current configuration to a given filename.
-func WriteConfigAs(filename string) status.Status {
-	return v.WriteConfigAs(filename)
-}
-
-func (v *Engine) WriteConfigAs(filename string) status.Status {
-	return v.writeConfig(filename, true)
-}
-
 // WriteConfigTo writes current configuration to an io.Writer.
 func WriteConfigTo(w io.Writer) status.Status {
 	return v.WriteConfigTo(w)
@@ -347,72 +244,6 @@ func (v *Engine) Serialize(configType identity.ConfigType) (string, status.Statu
 	}
 
 	return buf.String(), status.OkStatus()
-}
-
-// SafeWriteConfigAs writes current configuration to a given filename if it
-// does not exist.
-func SafeWriteConfigAs(filename string) status.Status {
-	return v.SafeWriteConfigAs(filename)
-}
-
-func (v *Engine) SafeWriteConfigAs(filename string) status.Status {
-	alreadyExists, err := afero.Exists(v.fs, filename)
-	if err != nil {
-		return status.InternalWrap(err.Error(), err)
-	}
-
-	if alreadyExists {
-		return ConfigFileAlreadyExistsError(filename)
-	}
-
-	return v.writeConfig(filename, false)
-}
-
-func (v *Engine) writeConfig(filename string, force bool) status.Status {
-	v.logger.Info("attempting to write configuration to file")
-
-	var configType identity.ConfigType
-
-	ext := filepath.Ext(filename)
-	if ext != "" && ext != filepath.Base(filename) {
-		var ok bool
-		configType, ok = identity.ConfigTypeFromExt(strings.TrimPrefix(strings.ToLower(ext), "."))
-		if !ok {
-			return UnsupportedConfigError(strings.TrimPrefix(ext, "."))
-		}
-	} else {
-		configType = v.configType
-	}
-
-	if configType == identity.AutoDetectType || configType == identity.UnknownType {
-		err := fmt.Errorf("config type could not be determined for %s", filename)
-		return status.InvalidArgumentWrap(err.Error(), err)
-	}
-
-	if v.config == nil {
-		v.config = make(map[string]any)
-	}
-
-	flags := os.O_CREATE | os.O_TRUNC | os.O_WRONLY
-	if !force {
-		flags |= os.O_EXCL
-	}
-
-	file, err := v.fs.OpenFile(filename, flags, v.configPermissions)
-	if err != nil {
-		return status.InternalWrap(err.Error(), err)
-	}
-	defer file.Close()
-
-	if st := v.marshalWriter(file, configType); !st.Ok() {
-		return st
-	}
-
-	if err := file.Sync(); err != nil {
-		return status.InternalWrap(err.Error(), err)
-	}
-
-	return status.OkStatus()
 }
 
 func (v *Engine) unmarshalReader(
@@ -470,52 +301,5 @@ func (v *Engine) marshalWriter(w io.Writer, configType identity.ConfigType) stat
 // getConfigType returns the configured ConfigType. If automatic detection is
 // enabled, it determines the type from the configuration file extension.
 func (v *Engine) getConfigType() identity.ConfigType {
-	if v.configType != identity.AutoDetectType &&
-		v.configType != identity.UnknownType {
-		return v.configType
-	}
-
-	filename, st := v.getConfigFile()
-	if !st.Ok() {
-		return identity.AutoDetectType
-	}
-
-	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(filename)), ".")
-	if ext == "" {
-		return identity.AutoDetectType
-	}
-
-	configType, ok := identity.ConfigTypeFromExt(ext)
-	if !ok {
-		return identity.UnknownType
-	}
-
-	return configType
-}
-
-// configTypeExtension returns an extension associated with a ConfigType.
-// It is used only when constructing a filename; codec selection continues
-// to use ConfigType.
-func configTypeExtension(configType identity.ConfigType) (string, bool) {
-	for _, ext := range identity.SupportedExts() {
-		candidate, ok := identity.ConfigTypeFromExt(ext)
-		if ok && candidate == configType {
-			return ext, true
-		}
-	}
-
-	return "", false
-}
-
-func (v *Engine) getConfigFile() (string, status.Status) {
-	if v.configFile == "" {
-		filename, st := v.findConfigFile()
-		if !st.Ok() {
-			return "", st
-		}
-
-		v.configFile = filename
-	}
-
-	return v.configFile, status.OkStatus()
+	return v.configType
 }

@@ -1,208 +1,196 @@
-# **kconfig Observe 架构改造执行计划**
+# **kconfig Engine 旧文件管理机制清理实施计划**
 
 **仓库：** `kumo-go/kconfig`\
 **分支：** `feat/observe_dev`\
-**目标：** Engine 只负责字符串配置的解析、合并和查询；文件、远程配置的读取与变化观察统一交给 Observe；Manager 统一接收配置更新，并在业务处理成功后提交新标准配置。
+**目标：** 移除 Engine 内部旧的配置文件发现、读取和写入机制，将文件来源管理交给 Observer，将文件输出交给根包 Config；Engine 只负责配置内容的解析、合并和序列化。
 
-## **一、目标架构**
+这次不只是删除六个字段，而是一次 Engine 文件 I/O 职责剥离。建议分为 5 个阶段实施，每个阶段完成后都能独立验证。
+
+## **一、最终职责边界**
+
+**Observer：配置来源与文件读取**
+
+LocalFile / HTTP / Redis / Etcd / Period 等来源，负责获取配置内容、观察变化。
+
+**Engine：配置内容处理**
+
+LoadString / ReadConfig / MergeConfig / MergeConfigMap / Serialize / WriteConfigTo。
+
+**Config：对外配置管理**
+
+LoadLocalFile 等加载入口，以及 DumpFile / SaveConfigFile 等文件输出入口。
+
+最终 Engine 不再知道文件路径、文件系统、文件权限，也不再负责寻找配置文件。
+
+## **二、分阶段实施清单**
+
+### **阶段 1：清理 Engine 结构和文件发现机制**
+
+| 文件                       | 变更                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `engine/engine_types.go` | 删除 `configPaths`、`fs`、`finder`、`configName`、`configFile`、`configPermissions`      |
+| `engine/engine.go`       | 删除上述字段对应的默认初始化                                                                    |
+| `engine/finder.go`       | 删除 `Finder`、`Finders`、`WithFinder` 等旧发现接口                                         |
+| `engine/file.go`         | 删除 `ExperimentalFinder`、路径查找、文件存在性检查等旧实现                                          |
+| `engine/setter.go`       | 删除 `SetConfigFile`、`AddConfigPath`、`SetConfigName`、`SetFs`、`SetConfigPermissions` |
+
+**验收：**
+
+- Engine 不再包含六个旧字段。
+- 不再存在 Finder 体系。
+- 不再依赖 `absPathify` 等仅服务于文件发现的函数。
+- ENV、Default、Override 等功能不受影响。
+
+### **阶段 2：清理 Engine 文件读取入口**
+
+| 接口                       | 处理        |
+| ------------------------ | --------- |
+| `ReadInConfig`           | 删除        |
+| `MergeInConfig`          | 删除        |
+| `ReadConfig(io.Reader)`  | 保留，明确配置类型 |
+| `ReadConfigString`       | 保留        |
+| `MergeConfig(io.Reader)` | 保留，明确配置类型 |
+| `MergeConfigMap`         | 保留        |
+
+关键改造：
+
+1. `ReadConfig` 不再通过 `getConfigType()` 推断文件扩展名。
+2. `MergeConfig` 不再依赖配置文件路径。
+3. 配置格式通过 `SetConfigType` 或明确的参数指定。
+4. Observer 提供的配置内容通过 `LoadString` 进入 Engine。
+
+**验收：**
+
+- Engine 不再有从文件系统读取配置的能力。
+- Reader 和 String 解析能力完整保留。
+- 不因删除文件路径推断而丢失格式解析能力。
+
+### **阶段 3：清理 Engine 文件写入入口**
+
+| 接口                         | 处理 |
+| -------------------------- | -- |
+| `WriteConfig`              | 删除 |
+| `SafeWriteConfig`          | 删除 |
+| `WriteConfigAs`            | 删除 |
+| `SafeWriteConfigAs`        | 删除 |
+| `WriteConfigTo(io.Writer)` | 保留 |
+| `Serialize`                | 保留 |
+
+同时处理：
+
+- 删除 `writeConfig()`。
+- 删除 `configTypeExtension()`（确认没有其他调用后）。
+- 删除 `afero.Exists`、`afero.ReadFile`、`OpenFile` 等文件系统操作。
+- 将 `os.FileMode`、文件路径相关依赖从 Engine 移除。
+
+**验收：**
+
+- Engine 不再直接创建、覆盖或检查文件。
+- 序列化能力仍可输出到 Writer 或 String。
+- 根包文件保存能力不受影响。
+
+### **阶段 4：清理依赖、测试与兼容残留**
+
+全仓扫描以下符号：
 
 ```
-                   配置来源
-             ┌──────┼──────┐
-             │      │      │
-           文件    Etcd   Redis
-             │      │      │
-             └──────┼──────┘
-                    ▼
-                 Observer
-                    │ Item
-                    ▼
-                  Manager
-                    │
-              候选配置解析
-                    │
-             Load / Update / Trigger
-                    │
-             全部成功后提交
-                    │
-                    ▼
-          Observer.ApplyStandard
+configPaths
+configPermissions
+configName
+configFile
+finder
+Finder
+Finders
+ExperimentalFinder
+WithFinder
+SetConfigFile
+AddConfigPath
+SetConfigName
+SetFs
+SetConfigPermissions
+ReadInConfig
+MergeInConfig
+WriteConfig
+SafeWriteConfig
+WriteConfigAs
+SafeWriteConfigAs
+getConfigFile
+getConfigType
+writeConfig
+configTypeExtension
 ```
 
-被动更新直接调用 `Manager.ReceiveItem`，不要求启动 Observer。
+处理内容：
 
-核心更新规则：
+- 删除只服务于旧文件机制的测试。
+- 将仍有价值的解析、合并、序列化测试迁移到内容级测试。
+- 清理 `afero` 直接依赖（只有在全仓确认不再需要时才从 `go.mod` 移除）。
+- 清理不再使用的 `os`、`filepath`、`slices`、`log/slog` 等导入。
+- 检查公开 API 的引用方，避免遗漏其他 Kumo 仓库中的调用。
 
-- `Item.Standard`：更新发起时所依据的旧配置内容。
-- `Item.NewConfig`：准备更新的新配置内容。
-- `ApplyStandard`：只有旧标准仍匹配时才能提交新标准。
-- Manager 业务处理失败：不提交新标准，保留旧配置。
+**验收：**
 
-## **二、按模块执行的改造计划**
+- 全仓旧符号扫描无残留。
+- 不误删 ENV、KVStore、Flag、Default 等独立能力。
+- 测试文件不再依赖旧文件查找机制。
 
-| 顺序 | 模块                                                              | 改造内容                                                                    |
-| -- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| 1  | `observe/types.go`                                              | 固定 Item、Receiver、Option、Observer 接口；将 `Boostrap` 更正为 `Bootstrap`；补齐接口注释 |
-| 2  | `engine/transfer.go`                                            | 将配置输入统一改为字符串；移除 Engine 自行读取配置文件的入口                                      |
-| 3  | `engine/file.go`                                                | 移除 Engine 内部的文件查找、路径搜索和文件存在性判断                                          |
-| 4  | `engine/remote.go`                                              | 将远程配置读取、监听及 Provider 管理迁出 Engine                                        |
-| 5  | `engine/engine.go`、`engine/engine_types.go`、`engine/options.go` | 清理文件和远程读取相关字段、选项及初始化逻辑                                                  |
-| 6  | `engine_config.go`                                              | 将 `LoadFile` 的职责迁出；`LoadString` 改为直接调用字符串解析接口                           |
-| 7  | `config.go`                                                     | 调整 Config 对外接口，清理文件读取入口及 Reader 输入接口                                    |
-| 8  | `observe/local_file.go`                                         | 实现本地文件读取、Bootstrap、变化检测、Start、Stop                                      |
-| 9  | `observe/etcd.go`                                               | 实现 Etcd 配置获取和变化观察                                                       |
-| 10 | `observe/redis.go`                                              | 实现 Redis 配置获取和变化观察                                                      |
-| 11 | `observe/observe.go`                                            | 实现 Observer 的标准配置管理、更新比较和提交机制                                           |
-| 12 | `manager.go`                                                    | 实现 `observe.Receiver`，统一处理配置更新及成功后的标准配置提交                               |
-| 13 | 测试                                                              | 调整 Engine 测试，新增 Observe、Manager 更新及并发测试                                 |
-| 14 | 依赖与文档                                                           | 清理迁出后不再需要的依赖，更新公开 API 使用说明                                              |
+### **阶段 5：完整验证**
 
-## **三、具体改造内容与注意事项**
+建议执行：
 
-### **1. Engine：彻底移除配置来源职责**
+```
+gofmt -w .
+go test ./...
+go vet ./...
+go mod tidy
+git diff --check
+```
 
-当前 `engine/transfer.go` 同时承担了解析和文件读取。
+再进行 API 和依赖专项检查：
 
-需要调整：
+```
+rg -n 'configPaths|configPermissions|configName|configFile' .
+rg -n 'Finder|Finders|ExperimentalFinder|WithFinder' .
+rg -n 'SetConfigFile|AddConfigPath|SetConfigName|SetFs|SetConfigPermissions' .
+rg -n 'ReadInConfig|MergeInConfig|WriteConfig|SafeWriteConfig|WriteConfigAs|SafeWriteConfigAs' .
+rg -n 'afero' .
+```
 
-| 当前 API / 实现                | 处理方式                     |
-| -------------------------- | ------------------------ |
-| `ReadConfig(io.Reader)`    | 改为 `ReadConfig(string)`  |
-| `MergeConfig(io.Reader)`   | 改为 `MergeConfig(string)` |
-| `ReadInConfig()`           | 删除                       |
-| `MergeInConfig()`          | 删除                       |
-| `getConfigType()`          | 不再从配置文件路径推断              |
-| `getConfigFile()`          | 删除                       |
-| `unmarshalReader()`        | 改为字符串解析                  |
-| `MergeConfigMap()`         | 保留                       |
-| `WriteConfigTo(io.Writer)` | 保留编码能力                   |
+注意：最后一组 `afero` 检查是确认 Engine 不再依赖它，不代表要求整个仓库绝对没有该依赖。
 
-`engine/file.go` 中的 `findConfigFile`、`findConfigFileOld`、`findConfigFileWithFinder`、`searchInPath`、`exists` 均属于文件查找职责，应迁出。
+## **三、最终 API 保留清单**
 
-`engine/engine_types.go` 中相应清理：
+| API                 | 最终状态 | 职责          |
+| ------------------- | ---- | ----------- |
+| `LoadString`        | 保留   | 加载字符串配置     |
+| `ReadConfig`        | 保留   | 从 Reader 解析 |
+| `ReadConfigString`  | 保留   | 从 String 解析 |
+| `MergeConfig`       | 保留   | 从 Reader 合并 |
+| `MergeConfigMap`    | 保留   | 从 Map 合并    |
+| `SetConfigType`     | 保留   | 指定配置格式      |
+| `Serialize`         | 保留   | 序列化配置       |
+| `WriteConfigTo`     | 保留   | 输出到 Writer  |
+| `ReadInConfig`      | 删除   | 旧文件读取       |
+| `MergeInConfig`     | 删除   | 旧文件合并       |
+| `WriteConfig`       | 删除   | 旧文件写入       |
+| `SafeWriteConfig`   | 删除   | 旧文件安全写入     |
+| `WriteConfigAs`     | 删除   | 指定路径写入      |
+| `SafeWriteConfigAs` | 删除   | 指定路径安全写入    |
+| `Finder` 系列         | 删除   | 旧文件发现机制     |
 
-- `configPaths`
-- `fs`
-- `finder`
-- `configName`
-- `configFile`
-- `experimentalFinder`
-- `configPermissions`（如果文件写入也迁出）
+## **四、执行顺序与交付方式**
 
-`engine/options.go` 中清理与 Finder、文件路径有关的选项。
+| 顺序 | 工作项            | 交付物       |
+| -- | -------------- | --------- |
+| 1  | 全仓引用与调用链核查     | 符号引用清单    |
+| 2  | 结构体和 Finder 清理 | 迁移脚本 A    |
+| 3  | 文件读取 API 清理    | 迁移脚本 B    |
+| 4  | 文件写入 API 清理    | 迁移脚本 C    |
+| 5  | 测试、依赖与残留清理     | 迁移脚本 D    |
+| 6  | 完整验证           | 测试结果与差异报告 |
 
-**需要特别处理格式类型：**
+脚本应放在仓库 `scripts/` 下，每个脚本执行前检查预期源码结构，执行后检查删除结果；遇到源码与预期不一致时立即退出，不做模糊替换。
 
-目前 `engineConfig.LoadString()` 通过 `detectConfigType(content)` 推断格式：
+**这次明确不处理 ENV API 改造，也不重构 Default、Flag、KVStore、优先级和配置合并逻辑。**
 
-- `{` 判断 JSON；
-- `[` 判断 TOML；
-- 其他内容默认 YAML。
-
-这种推断并不可靠。新架构必须明确配置格式的来源，不能继续依赖内容猜测。`Option.Uri` 可以提供文件扩展名，但无扩展名的远程地址仍需要明确格式配置。
-
-### **2. Observe：实现真正的数据源观察器**
-
-目前 `observe/` 只有接口文件，其他四个文件都是空壳。
-
-建议实现如下：
-
-| 文件                      | 负责内容                                   |
-| ----------------------- | -------------------------------------- |
-| `observe/observe.go`    | Observer 通用状态管理、Standard、ApplyStandard |
-| `observe/local_file.go` | 本地文件 Bootstrap、读取、变化检测、Start、Stop      |
-| `observe/etcd.go`       | Etcd 初始获取及 Watch                       |
-| `observe/redis.go`      | Redis 初始获取及周期拉取或订阅                     |
-
-通用状态管理必须保证：
-
-1. `Standard()` 读取时加锁。
-2. `ApplyStandard()` 在同一把锁内比较和赋值。
-3. `item.Standard` 与当前 Standard 不相等时拒绝提交。
-4. 更新成功后才替换 Standard。
-5. `Stop()` 能够终止后台观察任务，并且可以安全重复调用。
-
-Etcd 和 Redis 的具体客户端依赖、连接参数及 Watch 方式需要结合实现选型确定。当前 `go.mod` 没有 Etcd、Redis 客户端依赖，不能直接认为已有实现可复用。
-
-### **3. Manager：统一配置更新入口**
-
-当前 `manager.go` 的问题比较明确：
-
-- `LoadLocalFile()` 直接调用 `Config.LoadFile()`。
-- Manager 没有实现 `observe.Receiver`。
-- 没有 Observer 字段及生命周期管理。
-- `ObservedConfig` 在 `OnLoad` / `OnChange` 成功之前就被替换。
-
-改造后：
-
-| 方法                  | 职责                          |
-| ------------------- | --------------------------- |
-| `Bootstrap()`       | 获取 Observer 的初始字符串，完成首次配置加载 |
-| `ReceiveItem(item)` | 接收新配置，执行解析、触发器处理及提交         |
-| `Start()`           | 启动 Observer                 |
-| `Stop()`            | 停止 Observer                 |
-| `OnLoad()`          | 保留首次加载触发器语义                 |
-| `OnChange()`        | 保留配置更新触发器语义                 |
-
-`ReceiveItem()` 的执行顺序：
-
-1. 检查配置更新是否基于当前 Standard。
-2. 使用 `NewConfig` 创建候选配置。
-3. 执行 `OnLoad` 或 `OnChange`。
-4. 检查处理结果是否有效。
-5. 调用 `Observer.ApplyStandard(item)`。
-6. Apply 成功后，提交 `OnlineConfig` 和 `ObservedConfig`。
-
-任意步骤失败，都不能提前替换 Manager 当前有效配置。
-
-另外，Manager 持有 `observe.Observer` 即可；Observe 包不能反向依赖根 `kconfig` 包，避免循环依赖。
-
-## **四、测试改造计划**
-
-| 测试文件                                | 改造内容                           |
-| ----------------------------------- | ------------------------------ |
-| `engine/engine_config_file_test.go` | 删除文件读取测试，改为字符串解析测试             |
-| `engine/file_test.go`               | 移除 Engine 文件查找测试               |
-| `engine/finder_test.go`             | 移除 Finder 功能测试                 |
-| `engine/finder_example_test.go`     | 移除旧 Finder 示例                  |
-| `engine/engine_merge_test.go`       | 验证字符串合并                        |
-| `engine/engine_unmarshal_test.go`   | 验证字符串解析和格式错误                   |
-| `engine/engine_write_test.go`       | 验证编码输出接口                       |
-| `engine_config_test.go`             | 调整 LoadString 和配置格式测试          |
-| `config_manager_test.go`            | 验证首次加载、更新、失败回滚                 |
-| 新增 `observe/observe_test.go`        | 验证 Standard、ApplyStandard、并发更新 |
-| 新增 `observe/local_file_test.go`     | 验证文件初始化和变化检测                   |
-| 新增 `observe/etcd_test.go`           | 验证 Etcd 获取和 Watch              |
-| 新增 `observe/redis_test.go`          | 验证 Redis 获取和更新                 |
-| 新增 `manager_observe_test.go`        | 验证 Receiver 和生命周期              |
-
-## **五、执行顺序**
-
-1. **第一阶段：确定接口边界**
-
-   固定 Observe 接口及配置格式传递方式，明确 Engine 字符串 API，避免后续反复修改公开接口。
-2. **第二阶段：改造 Engine**
-
-   移除文件查找、文件读取、远程读取；完成字符串解析和合并。先让 Engine 独立通过测试。
-3. **第三阶段：实现 Observe 通用机制**
-
-   完成 Observer 状态管理、标准配置比较、提交和生命周期。
-4. **第四阶段：实现数据源**
-
-   先完成 LocalFile，再完成 Etcd、Redis。
-5. **第五阶段：改造 Manager**
-
-   实现 Receiver、Bootstrap、Start、Stop，修复配置提前提交问题。
-6. **第六阶段：全仓库迁移和验证**
-
-   清理旧 API 调用、更新测试、检查依赖和公开接口。
-
-## **六、盘点中发现的三个需要明确的边界**
-
-| 问题   | 当前情况                                                         | 处理原则                             |
-| ---- | ------------------------------------------------------------ | -------------------------------- |
-| 配置格式 | `Item` 没有 Type 字段，Engine 目前依赖 `SetConfigType`                | 必须明确格式从哪里传入，不能靠不可靠的内容推断          |
-| 文件写入 | `engine/transfer.go` 还包含 `WriteConfig`、`SafeWriteConfigAs`   | 字符串编码保留；路径写入是否也迁出，需要按文件操作边界统一处理  |
-| 远程实现 | `engine/remote.go` 有 Provider 抽象，但 Observe 的 Etcd/Redis 尚无实现 | 迁移时重新明确支持的 Provider，不照搬旧接口名称就算完成 |
-
-**这份计划的范围是完整迁移，而不是在旧 Engine 上再包一层 Observer。** 最终应当做到：Engine 不知道配置来自文件还是远程；Observe 不负责配置业务处理；Manager 是唯一的更新接收和业务提交入口。
+我的建议是：先完成阶段 1 的全仓引用核查，再生成完整的 A～D 脚本。不要直接从删字段开始，否则很容易出现编译错误后再到处补洞的情况。

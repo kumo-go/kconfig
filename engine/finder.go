@@ -5,17 +5,6 @@ import (
 	"github.com/spf13/afero"
 )
 
-// WithFinder sets a custom [Finder].
-func WithFinder(f Finder) Option {
-	return optionFunc(func(v *Engine) {
-		if f == nil {
-			return
-		}
-
-		v.finder = f
-	})
-}
-
 // Finder looks for files and directories in an [afero.Fs] filesystem.
 type Finder interface {
 	Find(fsys afero.Fs) ([]string, status.Status)

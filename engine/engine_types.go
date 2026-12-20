@@ -7,11 +7,9 @@ package engine
 
 import (
 	"log/slog"
-	"os"
 
 	mapstructure "github.com/go-viper/mapstructure/v2"
 	"github.com/kumo-go/kconfig/identity"
-	"github.com/spf13/afero"
 )
 
 // A DecoderConfigOption can be passed to viper.Unmarshal to configure
@@ -59,19 +57,7 @@ type Engine struct {
 	// used to access a nested value in one go
 	keyDelim string
 
-	// A set of paths to look for the config file in
-	configPaths []string
-
-	// The filesystem to read config from.
-	fs afero.Fs
-
-	finder Finder
-
-	// Name of file to look for inside the path
-	configName        string
-	configFile        string
-	configPermissions os.FileMode
-	envPrefix         string
+	envPrefix string
 
 	configType identity.ConfigType
 

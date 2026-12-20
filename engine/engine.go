@@ -21,11 +21,9 @@ package engine
 
 import (
 	"log/slog"
-	"os"
 
 	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/kconfig/internal/features"
-	"github.com/spf13/afero"
 )
 
 var v *Engine
@@ -38,9 +36,6 @@ func init() {
 func New() *Engine {
 	v := new(Engine)
 	v.keyDelim = "."
-	v.configName = "config"
-	v.configPermissions = os.FileMode(0o644)
-	v.fs = afero.NewOsFs()
 	v.config = make(map[string]any)
 	v.parents = []string{}
 	v.override = make(map[string]any)

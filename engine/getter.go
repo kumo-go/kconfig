@@ -20,11 +20,6 @@ func (v *Engine) GetEnvPrefix() string {
 	return v.envPrefix
 }
 
-// ConfigFileUsed returns the file used to populate the config registry.
-func ConfigFileUsed() string { return v.ConfigFileUsed() }
-
-func (v *Engine) ConfigFileUsed() string { return v.configFile }
-
 // GetEngine gets the global Engine instance.
 func GetEngine() *Engine {
 	return v

@@ -6,24 +6,10 @@
 package engine
 
 import (
-	"log/slog"
-	"os"
-	"slices"
 	"strings"
 
 	"github.com/kumo-go/kconfig/identity"
-	"github.com/spf13/afero"
 )
-
-// SetConfigFile explicitly defines the path, name and extension of the config file.
-// Engine will use this and not check any of the config paths.
-func SetConfigFile(in string) { v.SetConfigFile(in) }
-
-func (v *Engine) SetConfigFile(in string) {
-	if in != "" {
-		v.configFile = in
-	}
-}
 
 // SetEnvPrefix defines a prefix that ENVIRONMENT variables will use.
 // E.g. if your prefix is "spf", the env registry will look for env
@@ -43,25 +29,6 @@ func AllowEmptyEnv(allowEmptyEnv bool) { v.AllowEmptyEnv(allowEmptyEnv) }
 
 func (v *Engine) AllowEmptyEnv(allowEmptyEnv bool) {
 	v.allowEmptyEnv = allowEmptyEnv
-}
-
-// AddConfigPath adds a path for Engine to search for the config file in.
-// Can be called multiple times to define multiple search paths.
-func AddConfigPath(in string) { v.AddConfigPath(in) }
-
-func (v *Engine) AddConfigPath(in string) {
-	if v.finder != nil {
-		v.logger.Warn("ineffective call to function: custom finder takes precedence", slog.String("function", "AddConfigPath"))
-	}
-
-	if in != "" {
-		absin := absPathify(v.logger, in)
-
-		v.logger.Info("adding path to search paths", "path", absin)
-		if !slices.Contains(v.configPaths, absin) {
-			v.configPaths = append(v.configPaths, absin)
-		}
-	}
 }
 
 // SetTypeByDefaultValue enables or disables the inference of a key value's
@@ -146,28 +113,6 @@ func (v *Engine) Set(key string, value any) {
 	deepestMap[lastKey] = value
 }
 
-// SetFs sets the filesystem to use to read configuration.
-func SetFs(fs afero.Fs) { v.SetFs(fs) }
-
-func (v *Engine) SetFs(fs afero.Fs) {
-	v.fs = fs
-}
-
-// SetConfigName sets name for the config file.
-// Does not include extension.
-func SetConfigName(in string) { v.SetConfigName(in) }
-
-func (v *Engine) SetConfigName(in string) {
-	if v.finder != nil {
-		v.logger.Warn("ineffective call to function: custom finder takes precedence", slog.String("function", "SetConfigName"))
-	}
-
-	if in != "" {
-		v.configName = in
-		v.configFile = ""
-	}
-}
-
 // SetConfigType sets the type of the configuration returned by the
 // remote source, e.g. "json".
 func SetConfigType(in identity.ConfigType) { v.SetConfigType(in) }
@@ -177,11 +122,4 @@ func (v *Engine) SetConfigType(in identity.ConfigType) {
 		v.configType = in
 	}
 
-}
-
-// SetConfigPermissions sets the permissions for the config file.
-func SetConfigPermissions(perm os.FileMode) { v.SetConfigPermissions(perm) }
-
-func (v *Engine) SetConfigPermissions(perm os.FileMode) {
-	v.configPermissions = perm.Perm()
 }
