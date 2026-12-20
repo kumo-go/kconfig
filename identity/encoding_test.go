@@ -1,4 +1,19 @@
-package engine
+// Copyright (C) 2026 Kumo inc. and its affiliates. All Rights Reserved.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+
+package identity
 
 import (
 	"testing"
@@ -276,5 +291,120 @@ func TestINICodecEncode(t *testing.T) {
 
 		assert.Contains(t, string(data), "[foo]")
 		assert.Contains(t, string(data), "bar = baz")
+	})
+}
+
+func TestDefaultCodecRegistryCustomFormat(t *testing.T) {
+	t.Run("RegisterAutomaticallyRegistersExtension", func(t *testing.T) {
+		registry := NewCodecRegistry()
+		c := codec{}
+
+		const ext = "custom-auto-register"
+
+		st := registry.RegisterCodec(ext, c)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+
+		assert.True(t, SupportedExt(ext))
+
+		configType, ok := ConfigTypeFromExt(ext)
+		require.True(t, ok)
+
+		realType, ok := ConfigRealTypeFromExt(ext)
+		require.True(t, ok)
+
+		assert.NotEqual(t, AutoDetectType, configType)
+		assert.NotEqual(t, UnknownType, configType)
+		assert.NotEqual(t, UnknownRealType, realType)
+
+		encoder, st := registry.Encoder(ext)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+		assert.Equal(t, c, encoder)
+
+		decoder, st := registry.Decoder(ext)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+		assert.Equal(t, c, decoder)
+	})
+
+	t.Run("RegisterSameExtensionAgain", func(t *testing.T) {
+		registry := NewCodecRegistry()
+		c := codec{}
+
+		const ext = "custom-register-again"
+
+		st := registry.RegisterCodec(ext, c)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+
+		st = registry.RegisterCodec(ext, c)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+
+		encoder, st := registry.Encoder(ext)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+		assert.Equal(t, c, encoder)
+	})
+
+	t.Run("CustomExtensionIsCaseInsensitive", func(t *testing.T) {
+		registry := NewCodecRegistry()
+		c := codec{}
+
+		st := registry.RegisterCodec("CustomCaseFormat", c)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+
+		encoder, st := registry.Encoder("customcaseformat")
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+		assert.Equal(t, c, encoder)
+
+		decoder, st := registry.Decoder("CUSTOMCASEFORMAT")
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+		assert.Equal(t, c, decoder)
+	})
+
+	t.Run("CustomExtensionWithLeadingDot", func(t *testing.T) {
+		registry := NewCodecRegistry()
+		c := codec{}
+
+		st := registry.RegisterCodec(".custom-dot-format", c)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+
+		encoder, st := registry.Encoder("custom-dot-format")
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+		assert.Equal(t, c, encoder)
+	})
+
+	t.Run("NilCodecDoesNotRegisterExtension", func(t *testing.T) {
+		registry := NewCodecRegistry()
+
+		const ext = "custom-nil-codec"
+
+		st := registry.RegisterCodec(ext, nil)
+		require.False(t, st.Ok())
+
+		assert.False(t, SupportedExt(ext))
+	})
+
+	t.Run("ExistingExtensionKeepsItsType", func(t *testing.T) {
+		registry := NewCodecRegistry()
+		c := codec{}
+
+		beforeType, ok := ConfigTypeFromExt("yaml")
+		require.True(t, ok)
+
+		beforeRealType, ok := ConfigRealTypeFromExt("yaml")
+		require.True(t, ok)
+
+		st := registry.RegisterCodec("yaml", c)
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+
+		afterType, ok := ConfigTypeFromExt("yaml")
+		require.True(t, ok)
+
+		afterRealType, ok := ConfigRealTypeFromExt("yaml")
+		require.True(t, ok)
+
+		assert.Equal(t, beforeType, afterType)
+		assert.Equal(t, beforeRealType, afterRealType)
+
+		encoder, st := registry.Encoder("yaml")
+		require.True(t, st.Ok(), "unexpected status: %v", st)
+		assert.Equal(t, c, encoder)
 	})
 }

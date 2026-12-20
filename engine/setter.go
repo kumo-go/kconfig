@@ -6,11 +6,13 @@
 package engine
 
 import (
-	"github.com/spf13/afero"
 	"log/slog"
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/kumo-go/kconfig/identity"
+	"github.com/spf13/afero"
 )
 
 // SetConfigFile explicitly defines the path, name and extension of the config file.
@@ -174,6 +176,10 @@ func (v *Engine) SetConfigType(in string) {
 	if in != "" {
 		v.configType = in
 	}
+}
+
+func (v *Engine) SetConfType(in identity.ConfigType) {
+	v.confType = in
 }
 
 // SetConfigPermissions sets the permissions for the config file.

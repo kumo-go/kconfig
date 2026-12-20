@@ -23,6 +23,7 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/kconfig/internal/features"
 	"github.com/spf13/afero"
 )
@@ -51,7 +52,7 @@ func New() *Engine {
 	v.typeByDefValue = false
 	v.logger = slog.New(&discardHandler{})
 
-	codecRegistry := NewCodecRegistry()
+	codecRegistry := identity.NewCodecRegistry()
 
 	v.encoderRegistry = codecRegistry
 	v.decoderRegistry = codecRegistry

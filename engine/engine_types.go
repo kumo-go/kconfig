@@ -10,6 +10,7 @@ import (
 	"os"
 
 	mapstructure "github.com/go-viper/mapstructure/v2"
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/spf13/afero"
 )
 
@@ -73,6 +74,8 @@ type Engine struct {
 	configPermissions os.FileMode
 	envPrefix         string
 
+	confType identity.ConfigType
+
 	automaticEnvApplied bool
 	envKeyReplacer      StringReplacer
 	allowEmptyEnv       bool
@@ -89,8 +92,8 @@ type Engine struct {
 
 	logger *slog.Logger
 
-	encoderRegistry EncoderRegistry
-	decoderRegistry DecoderRegistry
+	encoderRegistry identity.EncoderRegistry
+	decoderRegistry identity.DecoderRegistry
 
 	decodeHook mapstructure.DecodeHookFunc
 
