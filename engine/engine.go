@@ -94,8 +94,6 @@ func Reset() {
 		"hcl", "tfvars", "dotenv", "env",
 		"ini", "ini_dot",
 	}
-
-	resetRemote()
 }
 
 // SupportedExts are universally supported extensions.

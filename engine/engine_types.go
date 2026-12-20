@@ -66,9 +66,6 @@ type Engine struct {
 
 	finder Finder
 
-	// A set of remote providers to search for the configuration
-	remoteProviders []*defaultRemoteProvider
-
 	// Name of file to look for inside the path
 	configName        string
 	configFile        string
