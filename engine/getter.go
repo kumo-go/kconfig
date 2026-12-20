@@ -98,6 +98,7 @@ func (v *Engine) Sub(key string) *Engine {
 		subv.parents = append([]string(nil), v.parents...)
 		subv.parents = append(subv.parents, strings.ToLower(key))
 		subv.automaticEnvApplied = v.automaticEnvApplied
+		subv.allowEmptyEnv = v.allowEmptyEnv
 		subv.envPrefix = v.envPrefix
 		subv.envKeyReplacer = v.envKeyReplacer
 		subv.keyDelim = v.keyDelim

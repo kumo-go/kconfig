@@ -118,7 +118,24 @@ func initDirs(t *testing.T) (string, string) {
 }
 
 // stubs for PFlag Values.
+
 type stringValue string
+
+func (s *stringValue) HasChanged() bool {
+	return false
+}
+
+func (s *stringValue) Name() string {
+	return "test"
+}
+
+func (s *stringValue) ValueString() string {
+	return string(*s)
+}
+
+func (s *stringValue) ValueType() string {
+	return "string"
+}
 
 func newStringValue(val string, p *string) *stringValue {
 	*p = val

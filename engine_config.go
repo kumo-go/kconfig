@@ -60,15 +60,9 @@ func (c *engineConfig) Type() identity.ConfigType {
 	return c.configType
 }
 
-// Clone creates an independent configuration from the current effective values.
+// Clone creates an independent configuration.
 func (c *engineConfig) Clone() ConfigCore {
-	v := engine.New()
-
-	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
-		panic(st)
-	}
-
-	return newEngineConfigWithType(v, c.name, c.configType)
+	return newEngineConfigWithType(c.v.Clone(), c.name, c.configType)
 }
 
 func newEngineConfigWithType(
@@ -266,13 +260,7 @@ func (c *viperConfigView) Type() identity.ConfigType {
 
 // Clone creates an independent mutable configuration.
 func (c *viperConfigView) Clone() ConfigCore {
-	v := engine.New()
-
-	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
-		panic(st)
-	}
-
-	return newEngineConfigWithType(v, c.name, c.configType)
+	return newEngineConfigWithType(c.v.Clone(), c.name, c.configType)
 }
 
 // GetRaw returns the raw value associated with key.
@@ -365,4 +353,30 @@ func containPrefix(v *engine.Engine, prefix string) bool {
 	}
 
 	return false
+}
+
+// BindEnv binds a configuration key to one or more environment variables.
+func (c *engineConfig) BindEnv(key string, envNames ...string) status.Status {
+	return c.v.BindEnv(append([]string{key}, envNames...)...)
+}
+
+// SetEnvPrefix sets the prefix used when looking up environment variables.
+func (c *engineConfig) SetEnvPrefix(prefix string) {
+	c.v.SetEnvPrefix(prefix)
+}
+
+// AutomaticEnv enables automatic environment variable lookup.
+func (c *engineConfig) AutomaticEnv() {
+	c.v.AutomaticEnv()
+}
+
+// SetEnvKeyReplacer sets the replacer used to transform configuration keys
+// into environment variable names.
+func (c *engineConfig) SetEnvKeyReplacer(replacer *strings.Replacer) {
+	c.v.SetEnvKeyReplacer(replacer)
+}
+
+// AllowEmptyEnv controls whether empty environment variables are considered set.
+func (c *engineConfig) AllowEmptyEnv(allow bool) {
+	c.v.AllowEmptyEnv(allow)
 }

@@ -16,6 +16,8 @@
 package kconfig
 
 import (
+	"strings"
+
 	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/status"
 )
@@ -97,6 +99,23 @@ type ConfigCore interface {
 
 	// SetString assigns a string value to key.
 	SetString(key string, v string)
+
+	// BindEnv binds a configuration key to one or more environment variables.
+	// The first matching environment variable is used.
+	BindEnv(key string, envNames ...string) status.Status
+
+	// SetEnvPrefix sets the prefix used when looking up environment variables.
+	SetEnvPrefix(prefix string)
+
+	// AutomaticEnv enables automatic environment variable lookup for configuration keys.
+	AutomaticEnv()
+
+	// SetEnvKeyReplacer sets the replacer used to transform configuration keys
+	// into environment variable names.
+	SetEnvKeyReplacer(replacer *strings.Replacer)
+
+	// AllowEmptyEnv controls whether empty environment variables are considered set.
+	AllowEmptyEnv(allow bool)
 }
 
 // ConfigHelper provides convenience methods for Config implementations.
