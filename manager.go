@@ -210,6 +210,29 @@ func (m *ConfigManager) LoadLocalFile(path string) (Config, status.Status) {
 	)
 }
 
+// LoadIdentity loads configuration from a local file Identity.
+func (m *ConfigManager) LoadIdentity(id identity.Identity) (Config, status.Status) {
+	if id.Url.Type != identity.LocalFileType {
+		return nil, status.InvalidArgumentErrorf(
+			"identity is not a local file",
+		)
+	}
+
+	path := id.Url.LocalPath()
+	if path == "" {
+		return nil, status.InvalidArgumentErrorf(
+			"configuration file path is empty",
+		)
+	}
+
+	return m.loadIdentity(
+		id,
+		path,
+		observe.NewLocalFileObserver(),
+		observe.Option{},
+	)
+}
+
 // LoadPeriod loads configuration using a periodic observer.
 func (m *ConfigManager) LoadPeriod(path string) (Config, status.Status) {
 	return m.loadConfigFile(
@@ -251,19 +274,44 @@ func (m *ConfigManager) LoadEtcd(
 	)
 }
 
-// loadConfigFile loads a configuration file through the supplied Observer
-// and applies its initial configuration.
+// loadConfigFile resolves the configuration identity from a path,
+// then delegates the loading process to loadIdentity.
 func (m *ConfigManager) loadConfigFile(
 	path string,
+	observer observe.Observer,
+	option observe.Option,
+) (Config, status.Status) {
+	if path == "" {
+		return nil, status.InvalidArgumentErrorf(
+			"configuration file path is empty",
+		)
+	}
+
+	id, err := identity.NewIdentity(path)
+	if err != nil {
+		return nil, status.InvalidArgumentWrap(
+			"invalid configuration identity",
+			err,
+		)
+	}
+
+	return m.loadIdentity(*id, path, observer, option)
+}
+
+// loadIdentity performs the complete configuration loading process
+// using an already resolved Identity and the supplied Observer.
+func (m *ConfigManager) loadIdentity(
+	id identity.Identity,
+	sourceName string,
 	observer observe.Observer,
 	option observe.Option,
 ) (Config, status.Status) {
 	m.loadMu.Lock()
 	defer m.loadMu.Unlock()
 
-	if path == "" {
+	if sourceName == "" {
 		return nil, status.InvalidArgumentErrorf(
-			"configuration file path is empty",
+			"configuration source name is empty",
 		)
 	}
 
@@ -288,27 +336,17 @@ func (m *ConfigManager) loadConfigFile(
 		)
 	}
 
-	// Resolve the configuration source identity and format.
-	id, err := identity.NewIdentity(path)
-	if err != nil {
-		return nil, status.InvalidArgumentWrap(
-			"invalid configuration identity",
-			err,
-		)
-	}
+	// Pass the resolved Identity to the Observer.
+	option.Identity = id
 
-	option.Identity = *id
-
-	// Bootstrap the supplied Observer.
 	content, st := observer.Bootstrap(option)
 	if !st.Ok() {
 		return nil, st
 	}
 
 	// Parse the initial configuration content using the format
-	// identified by the source path. AutoDetectType is used when
-	// the path has no registered configuration extension.
-	loadConf := m.Creator(path)
+	// identified by the source Identity.
+	loadConf := m.Creator(sourceName)
 	if loadConf == nil {
 		return nil, status.InternalErrorf(
 			"config creator returned nil",
@@ -504,6 +542,11 @@ func cloneConfig(c Config) (Config, status.Status) {
 // LoadLocalFile loads a configuration using the default manager.
 func LoadLocalFile(path string) (Config, status.Status) {
 	return GConfig.LoadLocalFile(path)
+}
+
+// LoadIdentity loads a configuration Identity using the default manager.
+func LoadIdentity(id identity.Identity) (Config, status.Status) {
+	return GConfig.LoadIdentity(id)
 }
 
 // SaveConfigFile saves a configuration using the default manager.
