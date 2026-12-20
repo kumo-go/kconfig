@@ -32,7 +32,7 @@ type engineConfig struct {
 }
 
 // NewEngineConfig creates an Engine-backed configuration.
-func NewEngineConfig(name string) Config {
+func NewEngineConfig(name string) ConfigCore {
 	return newEngineConfig(engine.New(), name)
 }
 
@@ -44,7 +44,7 @@ func newEngineConfig(v *engine.Engine, name string) *engineConfig {
 	}
 
 	c.ConfigHelper = &ConfigHelper{
-		Config: c,
+		ConfigCore: c,
 	}
 
 	return c
@@ -61,7 +61,7 @@ func (c *engineConfig) Type() identity.ConfigType {
 }
 
 // Clone creates an independent configuration from the current effective values.
-func (c *engineConfig) Clone() Config {
+func (c *engineConfig) Clone() ConfigCore {
 	v := engine.New()
 
 	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
@@ -143,7 +143,7 @@ func (c *engineConfig) ContainPrefix(prefix string) bool {
 }
 
 // Sub returns an independent configuration subtree.
-func (c *engineConfig) Sub(key string) Config {
+func (c *engineConfig) Sub(key string) ConfigCore {
 	sub := c.v.Sub(key)
 	if sub == nil {
 		return nil
@@ -158,7 +158,7 @@ func (c *engineConfig) Sub(key string) Config {
 }
 
 // View returns a read-only view over the same underlying Engine instance.
-func (c *engineConfig) View() ConfigView {
+func (c *engineConfig) View() ConfigViewCore {
 	return &viperConfigView{
 		v:          c.v,
 		name:       c.name,
@@ -265,7 +265,7 @@ func (c *viperConfigView) Type() identity.ConfigType {
 }
 
 // Clone creates an independent mutable configuration.
-func (c *viperConfigView) Clone() Config {
+func (c *viperConfigView) Clone() ConfigCore {
 	v := engine.New()
 
 	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
@@ -337,7 +337,7 @@ func (c *viperConfigView) ContainPrefix(prefix string) bool {
 }
 
 // Sub returns an independent configuration subtree.
-func (c *viperConfigView) Sub(key string) Config {
+func (c *viperConfigView) Sub(key string) ConfigCore {
 	sub := c.v.Sub(key)
 	if sub == nil {
 		return nil

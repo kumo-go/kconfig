@@ -10,7 +10,7 @@ func newTestConfigHelper(t *testing.T) *ConfigHelper {
 	t.Helper()
 
 	return &ConfigHelper{
-		Config: NewEngineConfig("test"),
+		ConfigCore: NewEngineConfig("test"),
 	}
 }
 
@@ -40,8 +40,8 @@ func requireAlreadyExists(t *testing.T, st status.Status) {
 func TestConfigHelperClone(t *testing.T) {
 	helper := newTestConfigHelper(t)
 
-	helper.Config.SetString("name", "original")
-	helper.Config.SetInt("port", 8080)
+	helper.ConfigCore.SetString("name", "original")
+	helper.ConfigCore.SetInt("port", 8080)
 
 	cloned := helper.Clone()
 	if cloned == nil {
@@ -57,14 +57,14 @@ func TestConfigHelperClone(t *testing.T) {
 	// Modifying the clone must not affect the original.
 	cloned.SetString("name", "cloned")
 
-	value, st = helper.Config.GetString("name")
+	value, st = helper.ConfigCore.GetString("name")
 	requireOK(t, st)
 	if value != "original" {
 		t.Fatalf("original config was modified: %q", value)
 	}
 
 	// Modifying the original must not affect the clone.
-	helper.Config.SetInt("port", 9090)
+	helper.ConfigCore.SetInt("port", 9090)
 
 	port, st := cloned.GetInt("port")
 	requireOK(t, st)
@@ -90,7 +90,7 @@ func TestConfigHelperSetIfNotExists(t *testing.T) {
 				return helper.SetRawIfNotExists("raw", "value")
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetRaw("raw")
+				return helper.ConfigCore.GetRaw("raw")
 			},
 			value: "value",
 		},
@@ -100,7 +100,7 @@ func TestConfigHelperSetIfNotExists(t *testing.T) {
 				return helper.SetBoolIfNotExists("bool", true)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetBool("bool")
+				return helper.ConfigCore.GetBool("bool")
 			},
 			value: true,
 		},
@@ -110,7 +110,7 @@ func TestConfigHelperSetIfNotExists(t *testing.T) {
 				return helper.SetIntIfNotExists("int", 123)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetInt("int")
+				return helper.ConfigCore.GetInt("int")
 			},
 			value: 123,
 		},
@@ -120,7 +120,7 @@ func TestConfigHelperSetIfNotExists(t *testing.T) {
 				return helper.SetFloatIfNotExists("float", 1.25)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetFloat("float")
+				return helper.ConfigCore.GetFloat("float")
 			},
 			value: 1.25,
 		},
@@ -130,7 +130,7 @@ func TestConfigHelperSetIfNotExists(t *testing.T) {
 				return helper.SetStringIfNotExists("string", "hello")
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetString("string")
+				return helper.ConfigCore.GetString("string")
 			},
 			value: "hello",
 		},
@@ -168,13 +168,13 @@ func TestConfigHelperSetIfExists(t *testing.T) {
 			name: "raw",
 			key:  "raw",
 			init: func() {
-				helper.Config.SetRaw("raw", "old")
+				helper.ConfigCore.SetRaw("raw", "old")
 			},
 			set: func() status.Status {
 				return helper.SetRawIfExists("raw", "new")
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetRaw("raw")
+				return helper.ConfigCore.GetRaw("raw")
 			},
 			value: "new",
 		},
@@ -182,13 +182,13 @@ func TestConfigHelperSetIfExists(t *testing.T) {
 			name: "bool",
 			key:  "bool",
 			init: func() {
-				helper.Config.SetBool("bool", false)
+				helper.ConfigCore.SetBool("bool", false)
 			},
 			set: func() status.Status {
 				return helper.SetBoolIfExists("bool", true)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetBool("bool")
+				return helper.ConfigCore.GetBool("bool")
 			},
 			value: true,
 		},
@@ -196,13 +196,13 @@ func TestConfigHelperSetIfExists(t *testing.T) {
 			name: "int",
 			key:  "int",
 			init: func() {
-				helper.Config.SetInt("int", 1)
+				helper.ConfigCore.SetInt("int", 1)
 			},
 			set: func() status.Status {
 				return helper.SetIntIfExists("int", 2)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetInt("int")
+				return helper.ConfigCore.GetInt("int")
 			},
 			value: 2,
 		},
@@ -210,13 +210,13 @@ func TestConfigHelperSetIfExists(t *testing.T) {
 			name: "float",
 			key:  "float",
 			init: func() {
-				helper.Config.SetFloat("float", 1)
+				helper.ConfigCore.SetFloat("float", 1)
 			},
 			set: func() status.Status {
 				return helper.SetFloatIfExists("float", 2.5)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetFloat("float")
+				return helper.ConfigCore.GetFloat("float")
 			},
 			value: 2.5,
 		},
@@ -224,13 +224,13 @@ func TestConfigHelperSetIfExists(t *testing.T) {
 			name: "string",
 			key:  "string",
 			init: func() {
-				helper.Config.SetString("string", "old")
+				helper.ConfigCore.SetString("string", "old")
 			},
 			set: func() status.Status {
 				return helper.SetStringIfExists("string", "new")
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetString("string")
+				return helper.ConfigCore.GetString("string")
 			},
 			value: "new",
 		},
@@ -292,7 +292,7 @@ func TestConfigHelperSetIfExistsNotFound(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			requireNotFound(t, tt.set())
-			if helper.Config.Exists("missing") {
+			if helper.ConfigCore.Exists("missing") {
 				t.Fatal("missing key was unexpectedly created")
 			}
 		})
@@ -304,11 +304,11 @@ func TestConfigHelperSetIfExistsNotFound(t *testing.T) {
 func TestConfigHelperGetOrDefault(t *testing.T) {
 	helper := newTestConfigHelper(t)
 
-	helper.Config.SetRaw("raw", "value")
-	helper.Config.SetBool("bool", true)
-	helper.Config.SetInt("int", 10)
-	helper.Config.SetFloat("float", 1.5)
-	helper.Config.SetString("string", "hello")
+	helper.ConfigCore.SetRaw("raw", "value")
+	helper.ConfigCore.SetBool("bool", true)
+	helper.ConfigCore.SetInt("int", 10)
+	helper.ConfigCore.SetFloat("float", 1.5)
+	helper.ConfigCore.SetString("string", "hello")
 
 	tests := []struct {
 		name string
@@ -341,11 +341,11 @@ func TestConfigHelperGetOrDefault(t *testing.T) {
 func TestConfigHelperGetOrDie(t *testing.T) {
 	helper := newTestConfigHelper(t)
 
-	helper.Config.SetRaw("raw", "value")
-	helper.Config.SetBool("bool", true)
-	helper.Config.SetInt("int", 10)
-	helper.Config.SetFloat("float", 1.5)
-	helper.Config.SetString("string", "hello")
+	helper.ConfigCore.SetRaw("raw", "value")
+	helper.ConfigCore.SetBool("bool", true)
+	helper.ConfigCore.SetInt("int", 10)
+	helper.ConfigCore.SetFloat("float", 1.5)
+	helper.ConfigCore.SetString("string", "hello")
 
 	if got := helper.GetRawOrDie("raw"); got != "value" {
 		t.Fatalf("unexpected raw value: %v", got)
@@ -395,11 +395,11 @@ func TestConfigHelperGetOrDiePanics(t *testing.T) {
 func TestConfigHelperGetAndSet(t *testing.T) {
 	helper := newTestConfigHelper(t)
 
-	helper.Config.SetRaw("raw", "old")
-	helper.Config.SetBool("bool", false)
-	helper.Config.SetInt("int", 10)
-	helper.Config.SetFloat("float", 1.5)
-	helper.Config.SetString("string", "old")
+	helper.ConfigCore.SetRaw("raw", "old")
+	helper.ConfigCore.SetBool("bool", false)
+	helper.ConfigCore.SetInt("int", 10)
+	helper.ConfigCore.SetFloat("float", 1.5)
+	helper.ConfigCore.SetString("string", "old")
 
 	tests := []struct {
 		name string
@@ -414,7 +414,7 @@ func TestConfigHelperGetAndSet(t *testing.T) {
 				return helper.GetAndSetRaw("raw", "new")
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetRaw("raw")
+				return helper.ConfigCore.GetRaw("raw")
 			},
 			want: "old",
 			next: "new",
@@ -425,7 +425,7 @@ func TestConfigHelperGetAndSet(t *testing.T) {
 				return helper.GetAndSetBool("bool", true)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetBool("bool")
+				return helper.ConfigCore.GetBool("bool")
 			},
 			want: false,
 			next: true,
@@ -436,7 +436,7 @@ func TestConfigHelperGetAndSet(t *testing.T) {
 				return helper.GetAndSetInt("int", 20)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetInt("int")
+				return helper.ConfigCore.GetInt("int")
 			},
 			want: 10,
 			next: 20,
@@ -447,7 +447,7 @@ func TestConfigHelperGetAndSet(t *testing.T) {
 				return helper.GetAndSetFloat("float", 2.5)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetFloat("float")
+				return helper.ConfigCore.GetFloat("float")
 			},
 			want: 1.5,
 			next: 2.5,
@@ -458,7 +458,7 @@ func TestConfigHelperGetAndSet(t *testing.T) {
 				return helper.GetAndSetString("string", "new")
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetString("string")
+				return helper.ConfigCore.GetString("string")
 			},
 			want: "old",
 			next: "new",
@@ -498,7 +498,7 @@ func TestConfigHelperGetAndSetMissing(t *testing.T) {
 				return helper.GetAndSetRaw("raw", "value")
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetRaw("raw")
+				return helper.ConfigCore.GetRaw("raw")
 			},
 			want: "value",
 		},
@@ -508,7 +508,7 @@ func TestConfigHelperGetAndSetMissing(t *testing.T) {
 				return helper.GetAndSetBool("bool", true)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetBool("bool")
+				return helper.ConfigCore.GetBool("bool")
 			},
 			want: true,
 		},
@@ -518,7 +518,7 @@ func TestConfigHelperGetAndSetMissing(t *testing.T) {
 				return helper.GetAndSetInt("int", 10)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetInt("int")
+				return helper.ConfigCore.GetInt("int")
 			},
 			want: 10,
 		},
@@ -528,7 +528,7 @@ func TestConfigHelperGetAndSetMissing(t *testing.T) {
 				return helper.GetAndSetFloat("float", 1.5)
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetFloat("float")
+				return helper.ConfigCore.GetFloat("float")
 			},
 			want: 1.5,
 		},
@@ -538,7 +538,7 @@ func TestConfigHelperGetAndSetMissing(t *testing.T) {
 				return helper.GetAndSetString("string", "value")
 			},
 			read: func() (any, status.Status) {
-				return helper.Config.GetString("string")
+				return helper.ConfigCore.GetString("string")
 			},
 			want: "value",
 		},

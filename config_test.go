@@ -22,8 +22,8 @@ func (r *managerTestRegistry) ConfigTriggers() []ConfigTrigger {
 type managerTestTrigger struct {
 	prefix string
 
-	onLoad   func(Config, Config, Config) status.Status
-	onUpdate func(Config, Config, Config) status.Status
+	onLoad   func(ConfigCore, ConfigCore, ConfigCore) status.Status
+	onUpdate func(ConfigCore, ConfigCore, ConfigCore) status.Status
 
 	loadCalls   int
 	updateCalls int
@@ -33,7 +33,7 @@ func (t *managerTestTrigger) Prefix() string {
 	return t.prefix
 }
 
-func (t *managerTestTrigger) OnLoad(bg, load, out Config) status.Status {
+func (t *managerTestTrigger) OnLoad(bg, load, out ConfigCore) status.Status {
 	t.loadCalls++
 	if t.onLoad != nil {
 		return t.onLoad(bg, load, out)
@@ -41,7 +41,7 @@ func (t *managerTestTrigger) OnLoad(bg, load, out Config) status.Status {
 	return status.OkStatus()
 }
 
-func (t *managerTestTrigger) OnUpdate(online, load, out Config) status.Status {
+func (t *managerTestTrigger) OnUpdate(online, load, out ConfigCore) status.Status {
 	t.updateCalls++
 	if t.onUpdate != nil {
 		return t.onUpdate(online, load, out)
@@ -49,7 +49,7 @@ func (t *managerTestTrigger) OnUpdate(online, load, out Config) status.Status {
 	return status.OkStatus()
 }
 
-func newManagerTestConfig(t *testing.T, name string) Config {
+func newManagerTestConfig(t *testing.T, name string) ConfigCore {
 	t.Helper()
 
 	c := NewEngineConfig(name)
@@ -85,7 +85,7 @@ func requireManagerStatusError(t *testing.T, st status.Status) {
 	}
 }
 
-func requireManagerString(t *testing.T, c Config, key, want string) {
+func requireManagerString(t *testing.T, c ConfigCore, key, want string) {
 	t.Helper()
 
 	got, st := c.GetString(key)
@@ -104,25 +104,25 @@ func requireManagerString(t *testing.T, c Config, key, want string) {
 func TestConfigManagerLoadLocalFileValidation(t *testing.T) {
 	tests := []struct {
 		name    string
-		manager *ConfigManager
+		manager *Config
 		path    string
 	}{
 		{
 			name: "empty path",
-			manager: &ConfigManager{
+			manager: &Config{
 				Creator: NewEngineConfig,
 			},
 			path: "",
 		},
 		{
 			name:    "nil creator",
-			manager: &ConfigManager{},
+			manager: &Config{},
 			path:    "config.yaml",
 		},
 		{
 			name: "nil config creator result",
-			manager: &ConfigManager{
-				Creator: func(string) Config {
+			manager: &Config{
+				Creator: func(string) ConfigCore {
 					return nil
 				},
 			},
@@ -143,7 +143,7 @@ func TestConfigManagerLoadLocalFileValidation(t *testing.T) {
 }
 
 func TestConfigManagerLoadLocalFileLoadFailure(t *testing.T) {
-	m := ConfigManager{
+	m := Config{
 		Creator: NewEngineConfig,
 	}
 
@@ -163,7 +163,7 @@ func TestConfigManagerLoadLocalFileLoadFailure(t *testing.T) {
 func TestConfigManagerLoadLocalFileInitialLoad(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
-	m := ConfigManager{
+	m := Config{
 		Creator: NewEngineConfig,
 	}
 
@@ -196,7 +196,7 @@ func TestConfigManagerLoadLocalFileUsesOnLoad(t *testing.T) {
 
 	trigger := &managerTestTrigger{
 		prefix: "test",
-		onLoad: func(bg, load, out Config) status.Status {
+		onLoad: func(bg, load, out ConfigCore) status.Status {
 			value, st := load.GetString("name")
 			if !st.Ok() {
 				return st
@@ -207,7 +207,7 @@ func TestConfigManagerLoadLocalFileUsesOnLoad(t *testing.T) {
 		},
 	}
 
-	m := ConfigManager{
+	m := Config{
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
@@ -231,7 +231,7 @@ func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 
 	trigger := &managerTestTrigger{
 		prefix: "test",
-		onLoad: func(_, load, out Config) status.Status {
+		onLoad: func(_, load, out ConfigCore) status.Status {
 			value, st := load.GetString("name")
 			if !st.Ok() {
 				return st
@@ -239,7 +239,7 @@ func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 			out.SetString("processed", value)
 			return status.OkStatus()
 		},
-		onUpdate: func(online, load, out Config) status.Status {
+		onUpdate: func(online, load, out ConfigCore) status.Status {
 			oldValue, st := online.GetString("processed")
 			if !st.Ok() {
 				return st
@@ -256,7 +256,7 @@ func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 		},
 	}
 
-	m := ConfigManager{
+	m := Config{
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
@@ -307,12 +307,12 @@ func TestConfigManagerLoadLocalFileTriggerFailure(t *testing.T) {
 	expectedFailure := status.InternalErrorf("trigger failed")
 
 	trigger := &managerTestTrigger{
-		onLoad: func(_, _, _ Config) status.Status {
+		onLoad: func(_, _, _ ConfigCore) status.Status {
 			return expectedFailure
 		},
 	}
 
-	m := ConfigManager{
+	m := Config{
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
@@ -333,7 +333,7 @@ func TestConfigManagerLoadLocalFileNilTrigger(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	trigger := &managerTestTrigger{
-		onLoad: func(_, load, out Config) status.Status {
+		onLoad: func(_, load, out ConfigCore) status.Status {
 			value, st := load.GetString("name")
 			if !st.Ok() {
 				return st
@@ -343,7 +343,7 @@ func TestConfigManagerLoadLocalFileNilTrigger(t *testing.T) {
 		},
 	}
 
-	m := ConfigManager{
+	m := Config{
 		Creator: NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{
 			triggers: []ConfigTrigger{nil, trigger},
@@ -364,8 +364,8 @@ func TestConfigManagerLoadLocalFileCreatorReturnsNilOutput(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	calls := 0
-	m := ConfigManager{
-		Creator: func(name string) Config {
+	m := Config{
+		Creator: func(name string) ConfigCore {
 			calls++
 			if name == "online" {
 				return nil
@@ -403,7 +403,7 @@ func TestConfigManagerOnLoadWithoutTriggers(t *testing.T) {
 	source := newManagerTestConfig(t, "source")
 	source.SetString("name", "original")
 
-	m := ConfigManager{
+	m := Config{
 		Creator: NewEngineConfig,
 	}
 
@@ -423,7 +423,7 @@ func TestConfigManagerOnLoadWithoutTriggers(t *testing.T) {
 func TestConfigManagerOnLoadWithoutCreator(t *testing.T) {
 	source := newManagerTestConfig(t, "source")
 
-	m := ConfigManager{
+	m := Config{
 		ConfigRegistry: &managerTestRegistry{
 			triggers: []ConfigTrigger{&managerTestTrigger{}},
 		},
@@ -440,8 +440,8 @@ func TestConfigManagerOnLoadWithoutCreator(t *testing.T) {
 func TestConfigManagerOnLoadNilOutput(t *testing.T) {
 	source := newManagerTestConfig(t, "source")
 
-	m := ConfigManager{
-		Creator: func(string) Config {
+	m := Config{
+		Creator: func(string) ConfigCore {
 			return nil
 		},
 		ConfigRegistry: &managerTestRegistry{
@@ -462,12 +462,12 @@ func TestConfigManagerOnLoadTriggerFailure(t *testing.T) {
 	expectedFailure := status.InternalErrorf("load trigger failed")
 
 	trigger := &managerTestTrigger{
-		onLoad: func(_, _, _ Config) status.Status {
+		onLoad: func(_, _, _ ConfigCore) status.Status {
 			return expectedFailure
 		},
 	}
 
-	m := ConfigManager{
+	m := Config{
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
 	}
@@ -484,7 +484,7 @@ func TestConfigManagerOnChangeWithoutTriggers(t *testing.T) {
 	source := newManagerTestConfig(t, "source")
 	source.SetString("name", "original")
 
-	m := ConfigManager{
+	m := Config{
 		Creator: NewEngineConfig,
 	}
 
@@ -509,7 +509,7 @@ func TestConfigManagerOnChangeTrigger(t *testing.T) {
 	load.SetString("name", "new")
 
 	trigger := &managerTestTrigger{
-		onUpdate: func(current, incoming, out Config) status.Status {
+		onUpdate: func(current, incoming, out ConfigCore) status.Status {
 			oldValue, st := current.GetString("name")
 			if !st.Ok() {
 				return st
@@ -526,7 +526,7 @@ func TestConfigManagerOnChangeTrigger(t *testing.T) {
 		},
 	}
 
-	m := ConfigManager{
+	m := Config{
 		OnlineConfig:   online,
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
@@ -548,12 +548,12 @@ func TestConfigManagerOnChangeTriggerFailure(t *testing.T) {
 	load := newManagerTestConfig(t, "load")
 
 	trigger := &managerTestTrigger{
-		onUpdate: func(_, _, _ Config) status.Status {
+		onUpdate: func(_, _, _ ConfigCore) status.Status {
 			return status.InternalErrorf("update trigger failed")
 		},
 	}
 
-	m := ConfigManager{
+	m := Config{
 		OnlineConfig:   online,
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
@@ -600,7 +600,7 @@ func TestConfigManagerConfigTriggers(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m := ConfigManager{
+			m := Config{
 				ConfigRegistry: tt.registry,
 			}
 
@@ -624,12 +624,12 @@ func TestConfigManagerConfigTriggers(t *testing.T) {
 // -----------------------------------------------------------------------------
 
 func TestConfigManagerSaveConfigFileValidation(t *testing.T) {
-	m := ConfigManager{}
+	m := Config{}
 
 	tests := []struct {
 		name string
 		path string
-		conf Config
+		conf ConfigCore
 	}{
 		{
 			name: "empty path",
@@ -651,7 +651,7 @@ func TestConfigManagerSaveConfigFileValidation(t *testing.T) {
 	}
 }
 func TestConfigManagerSaveConfigFile(t *testing.T) {
-	m := ConfigManager{}
+	m := Config{}
 
 	conf := newManagerTestConfig(t, "config")
 	conf.SetString("name", "kumo")
