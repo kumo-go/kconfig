@@ -52,7 +52,6 @@ func New() *Engine {
 	v.encoderRegistry = codecRegistry
 	v.decoderRegistry = codecRegistry
 
-	v.experimentalFinder = features.Finder
 	v.experimentalBindStruct = features.BindStruct
 
 	return v
