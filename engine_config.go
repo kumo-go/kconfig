@@ -15,10 +15,7 @@
 package kconfig
 
 import (
-	"bytes"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/kumo-go/kconfig/engine"
@@ -29,8 +26,9 @@ import (
 type engineConfig struct {
 	*ConfigHelper
 
-	v    *engine.Engine
-	name string
+	v          *engine.Engine
+	name       string
+	configType identity.ConfigType
 }
 
 // NewEngineConfig creates an Engine-backed configuration.
@@ -40,8 +38,9 @@ func NewEngineConfig(name string) Config {
 
 func newEngineConfig(v *engine.Engine, name string) *engineConfig {
 	c := &engineConfig{
-		v:    v,
-		name: name,
+		v:          v,
+		name:       name,
+		configType: identity.UnknownType,
 	}
 
 	c.ConfigHelper = &ConfigHelper{
@@ -56,6 +55,11 @@ func (c *engineConfig) Name() string {
 	return c.name
 }
 
+// Type returns the configuration format.
+func (c *engineConfig) Type() identity.ConfigType {
+	return c.configType
+}
+
 // Clone creates an independent configuration from the current effective values.
 func (c *engineConfig) Clone() Config {
 	v := engine.New()
@@ -64,7 +68,17 @@ func (c *engineConfig) Clone() Config {
 		panic(st)
 	}
 
-	return newEngineConfig(v, c.name)
+	return newEngineConfigWithType(v, c.name, c.configType)
+}
+
+func newEngineConfigWithType(
+	v *engine.Engine,
+	name string,
+	configType identity.ConfigType,
+) *engineConfig {
+	c := newEngineConfig(v, name)
+	c.configType = configType
+	return c
 }
 
 // GetRaw returns the raw value associated with key.
@@ -101,15 +115,16 @@ func (c *engineConfig) Exists(key string) bool {
 	return c.v.IsSet(key)
 }
 
-// Dump writes the effective configuration to path.
-func (c *engineConfig) Dump(path string) status.Status {
-	v := engine.New()
-
-	if st := v.MergeConfigMap(c.v.AllSettings()); !st.Ok() {
-		return st
+// Dump serializes the configuration using the specified format.
+func (c *engineConfig) Dump(configType identity.ConfigType) (string, status.Status) {
+	if configType == identity.AutoDetectType || configType == identity.UnknownType {
+		return "", status.InvalidArgumentErrorf(
+			"invalid configuration format for dump: %v",
+			configType,
+		)
 	}
 
-	return dumpEngineConfig(v, path)
+	return c.v.Serialize(configType)
 }
 
 // ToString returns the effective configuration as indented JSON.
@@ -124,18 +139,7 @@ func (c *engineConfig) ToString() string {
 
 // ContainPrefix reports whether any configuration key has the given prefix.
 func (c *engineConfig) ContainPrefix(prefix string) bool {
-	prefix = strings.TrimSuffix(prefix, ".")
-	if prefix == "" {
-		return len(c.v.AllKeys()) > 0
-	}
-
-	for _, key := range c.v.AllKeys() {
-		if key == prefix || strings.HasPrefix(key, prefix+".") {
-			return true
-		}
-	}
-
-	return false
+	return containPrefix(c.v, prefix)
 }
 
 // Sub returns an independent configuration subtree.
@@ -150,55 +154,72 @@ func (c *engineConfig) Sub(key string) Config {
 		panic(st)
 	}
 
-	return newEngineConfig(v, c.name+"."+key)
-}
-
-// Sub returns an independent configuration subtree.
-func (c *viperConfigView) Sub(key string) Config {
-	sub := c.v.Sub(key)
-	if sub == nil {
-		return nil
-	}
-
-	v := engine.New()
-	if st := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); !st.Ok() {
-		panic(st)
-	}
-
-	return newEngineConfig(v, c.name+"."+key)
+	return newEngineConfigWithType(v, c.name+"."+key, c.configType)
 }
 
 // View returns a read-only view over the same underlying Engine instance.
 func (c *engineConfig) View() ConfigView {
 	return &viperConfigView{
-		v:    c.v,
-		name: c.name,
+		v:          c.v,
+		name:       c.name,
+		configType: c.configType,
 	}
 }
 
-// LoadFile loads configuration from a file.
-func (c *engineConfig) LoadFile(path string) status.Status {
-	configType := detectConfigTypeFromPath(path)
-	if configType == identity.AutoDetectType {
-		configType = identity.YamlType
+// LoadString loads configuration from a string using the specified format.
+func (c *engineConfig) LoadString(
+	content string,
+	configType identity.ConfigType,
+) status.Status {
+	if configType != identity.AutoDetectType {
+		if configType == identity.UnknownType {
+			return status.InvalidArgumentErrorf(
+				"invalid configuration format: %v",
+				configType,
+			)
+		}
+
+		if st := c.v.ReadConfigString(content, configType); !st.Ok() {
+			return st
+		}
+
+		c.configType = configType
+		return status.OkStatus()
 	}
 
-	c.v.SetConfigFile(path)
-	c.v.SetConfigType(configType)
-
-	return c.v.ReadInConfig()
-}
-
-// LoadString loads configuration from a string.
-func (c *engineConfig) LoadString(content string) status.Status {
-	configType := detectConfigType(content)
-	if configType == identity.AutoDetectType {
-		return status.InvalidArgumentErrorf("unable to detect configuration format")
+	if strings.TrimSpace(content) == "" {
+		return status.InvalidArgumentErrorf(
+			"unable to detect configuration format from empty content",
+		)
 	}
 
-	c.v.SetConfigType(configType)
+	decoderTypes := c.v.DecoderTypes()
+	if len(decoderTypes) == 0 {
+		return status.NotFoundErrorf(
+			"no configuration decoders registered",
+		)
+	}
 
-	return c.v.ReadConfig(bytes.NewBufferString(content))
+	var lastStatus status.Status
+
+	for _, candidate := range decoderTypes {
+		if candidate == identity.AutoDetectType ||
+			candidate == identity.UnknownType {
+			continue
+		}
+
+		if st := c.v.ReadConfigString(content, candidate); st.Ok() {
+			c.configType = candidate
+			return status.OkStatus()
+		} else {
+			lastStatus = st
+		}
+	}
+
+	return status.InvalidArgumentErrorf(
+		"unable to detect configuration format: %v",
+		lastStatus,
+	)
 }
 
 // SetRaw sets the value associated with key.
@@ -226,63 +247,11 @@ func (c *engineConfig) SetString(key string, value string) {
 	c.v.Set(key, value)
 }
 
-// detectConfigType detects the configuration format from its content.
-// detectConfigType detects the configuration type from its content.
-func detectConfigType(content string) identity.ConfigType {
-	content = strings.TrimSpace(content)
-	if content == "" {
-		return identity.UnknownType
-	}
-
-	switch {
-	case strings.HasPrefix(content, "{"),
-		strings.HasPrefix(content, "[{"):
-		return identity.JsonType
-
-	case strings.HasPrefix(content, "["):
-		return identity.TomlType
-
-	default:
-		return identity.YamlType
-	}
-}
-
-// detectConfigTypeFromPath detects the configuration format from its file extension.
-// detectConfigTypeFromPath detects the configuration type from its file extension.
-func detectConfigTypeFromPath(path string) identity.ConfigType {
-	configType, ok := identity.ConfigTypeFromExt(filepath.Ext(path))
-	if !ok {
-		return identity.UnknownType
-	}
-	return configType
-}
-
-// dumpEngineConfig encodes configuration using the selected format and writes it
-// to path. Unknown extensions default to YAML.
-func dumpEngineConfig(v *engine.Engine, path string) status.Status {
-	configType := detectConfigTypeFromPath(path)
-	if configType == identity.AutoDetectType {
-		configType = identity.YamlType
-	}
-
-	v.SetConfigType(configType)
-
-	var buf bytes.Buffer
-	if st := v.WriteConfigTo(&buf); !st.Ok() {
-		return st
-	}
-
-	if err := os.WriteFile(path, buf.Bytes(), 0644); err != nil {
-		return status.InternalWrap(err.Error(), err)
-	}
-
-	return status.OkStatus()
-}
-
 // viperConfigView is a read-only view over an Engine instance.
 type viperConfigView struct {
-	v    *engine.Engine
-	name string
+	v          *engine.Engine
+	name       string
+	configType identity.ConfigType
 }
 
 // Name returns the configuration name.
@@ -290,13 +259,20 @@ func (c *viperConfigView) Name() string {
 	return c.name
 }
 
+// Type returns the configuration format.
+func (c *viperConfigView) Type() identity.ConfigType {
+	return c.configType
+}
+
 // Clone creates an independent mutable configuration.
 func (c *viperConfigView) Clone() Config {
 	v := engine.New()
+
 	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
 		panic(st)
 	}
-	return newEngineConfig(v, c.name)
+
+	return newEngineConfigWithType(v, c.name, c.configType)
 }
 
 // GetRaw returns the raw value associated with key.
@@ -333,13 +309,16 @@ func (c *viperConfigView) Exists(key string) bool {
 	return c.v.IsSet(key)
 }
 
-// Dump writes the effective configuration to path.
-func (c *viperConfigView) Dump(path string) status.Status {
-	v := engine.New()
-	if st := v.MergeConfigMap(cloneConfigMap(c.v.AllSettings())); !st.Ok() {
-		return st
+// Dump serializes the configuration using the specified format.
+func (c *viperConfigView) Dump(configType identity.ConfigType) (string, status.Status) {
+	if configType == identity.AutoDetectType || configType == identity.UnknownType {
+		return "", status.InvalidArgumentErrorf(
+			"invalid configuration format for dump: %v",
+			configType,
+		)
 	}
-	return dumpEngineConfig(v, path)
+
+	return c.v.Serialize(configType)
 }
 
 // ToString returns the effective configuration as indented JSON.
@@ -354,12 +333,32 @@ func (c *viperConfigView) ToString() string {
 
 // ContainPrefix reports whether any configuration key has the given prefix.
 func (c *viperConfigView) ContainPrefix(prefix string) bool {
-	prefix = strings.TrimSuffix(prefix, ".")
-	if prefix == "" {
-		return len(c.v.AllKeys()) > 0
+	return containPrefix(c.v, prefix)
+}
+
+// Sub returns an independent configuration subtree.
+func (c *viperConfigView) Sub(key string) Config {
+	sub := c.v.Sub(key)
+	if sub == nil {
+		return nil
 	}
 
-	for _, key := range c.v.AllKeys() {
+	v := engine.New()
+	if st := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); !st.Ok() {
+		panic(st)
+	}
+
+	return newEngineConfigWithType(v, c.name+"."+key, c.configType)
+}
+
+// containPrefix reports whether any configuration key has the given prefix.
+func containPrefix(v *engine.Engine, prefix string) bool {
+	prefix = strings.TrimSuffix(prefix, ".")
+	if prefix == "" {
+		return len(v.AllKeys()) > 0
+	}
+
+	for _, key := range v.AllKeys() {
 		if key == prefix || strings.HasPrefix(key, prefix+".") {
 			return true
 		}

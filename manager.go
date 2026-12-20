@@ -16,6 +16,7 @@
 package kconfig
 
 import (
+	"os"
 	"sync"
 
 	"github.com/kumo-go/kconfig/identity"
@@ -164,7 +165,12 @@ func (m *ConfigManager) ReceiveItem(item observe.Item) status.Status {
 		)
 	}
 
-	if st := loadConf.LoadString(item.NewConfig); !st.Ok() {
+	configType := identity.AutoDetectType
+	if m.ObservedConfig != nil {
+		configType = m.ObservedConfig.Type()
+	}
+
+	if st := loadConf.LoadString(item.NewConfig, configType); !st.Ok() {
 		return st
 	}
 
@@ -282,7 +288,7 @@ func (m *ConfigManager) loadConfigFile(
 		)
 	}
 
-	// Resolve the configuration source identity.
+	// Resolve the configuration source identity and format.
 	id, err := identity.NewIdentity(path)
 	if err != nil {
 		return nil, status.InvalidArgumentWrap(
@@ -299,7 +305,9 @@ func (m *ConfigManager) loadConfigFile(
 		return nil, st
 	}
 
-	// Parse the initial configuration content.
+	// Parse the initial configuration content using the format
+	// identified by the source path. AutoDetectType is used when
+	// the path has no registered configuration extension.
 	loadConf := m.Creator(path)
 	if loadConf == nil {
 		return nil, status.InternalErrorf(
@@ -307,7 +315,7 @@ func (m *ConfigManager) loadConfigFile(
 		)
 	}
 
-	if st := loadConf.LoadString(content); !st.Ok() {
+	if st := loadConf.LoadString(content, id.Type); !st.Ok() {
 		return nil, st
 	}
 
@@ -447,7 +455,32 @@ func (m *ConfigManager) SaveConfigFile(path string, c Config) status.Status {
 		)
 	}
 
-	return c.Dump(path)
+	id, err := identity.NewIdentity(path)
+	if err != nil {
+		return status.InvalidArgumentWrap(
+			"invalid configuration identity",
+			err,
+		)
+	}
+
+	configType := id.Type
+	if configType == identity.AutoDetectType {
+		configType = c.Type()
+	}
+
+	content, st := c.Dump(configType)
+	if !st.Ok() {
+		return st
+	}
+
+	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+		return status.InternalErrorf(
+			"failed to write configuration file: %v",
+			err,
+		)
+	}
+
+	return status.OkStatus()
 }
 
 // cloneConfig creates an independent configuration instance.

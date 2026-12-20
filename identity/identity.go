@@ -26,12 +26,11 @@ type ConfigType int
 
 const (
 	AutoDetectType ConfigType = iota
-
+	JsonType
 	// Supported config types.
 	TomlType
 	YamlType
 	YmlType
-	JsonType
 	IniType
 	IniDotType
 	PropertiesType

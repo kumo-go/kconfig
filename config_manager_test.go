@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/kconfig/observe"
 	"github.com/kumo-go/status"
 )
@@ -649,7 +650,6 @@ func TestConfigManagerSaveConfigFileValidation(t *testing.T) {
 		})
 	}
 }
-
 func TestConfigManagerSaveConfigFile(t *testing.T) {
 	m := ConfigManager{}
 
@@ -661,8 +661,13 @@ func TestConfigManagerSaveConfigFile(t *testing.T) {
 	st := m.SaveConfigFile(path, conf)
 	requireManagerStatusOK(t, st)
 
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read saved config file: %v", err)
+	}
+
 	loaded := newManagerTestConfig(t, "loaded")
-	st = loaded.LoadFile(path)
+	st = loaded.LoadString(string(content), identity.AutoDetectType)
 	requireManagerStatusOK(t, st)
 
 	requireManagerString(t, loaded, "name", "kumo")

@@ -15,7 +15,10 @@
 
 package kconfig
 
-import "github.com/kumo-go/status"
+import (
+	"github.com/kumo-go/kconfig/identity"
+	"github.com/kumo-go/status"
+)
 
 // ConfigView provides read-only access to a configuration.
 type ConfigView interface {
@@ -45,8 +48,11 @@ type ConfigView interface {
 	// Exists reports whether key exists in the configuration.
 	Exists(key string) bool
 
-	// Dump writes the configuration to path and returns the operation status.
-	Dump(path string) status.Status
+	// Dump serializes the configuration using the specified configuration type.
+	// It returns the serialized content and operation status.
+	Dump(configType identity.ConfigType) (string, status.Status)
+
+	Type() identity.ConfigType
 
 	// ToString returns a string representation of the configuration.
 	ToString() string
@@ -73,11 +79,9 @@ type Config interface {
 	// View returns a read-only view of the configuration.
 	View() ConfigView
 
-	// LoadFile loads configuration data from the file at path.
-	LoadFile(path string) status.Status
-
-	// LoadString loads configuration data from the supplied string.
-	LoadString(path string) status.Status
+	// LoadString loads configuration data from the supplied string
+	// using the specified configuration type.
+	LoadString(content string, configType identity.ConfigType) status.Status
 
 	// SetRaw assigns value to key without type conversion.
 	SetRaw(key string, a any)

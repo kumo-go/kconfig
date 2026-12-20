@@ -48,11 +48,13 @@ type Codec interface {
 // EncoderRegistry returns an Encoder for a given ConfigType.
 type EncoderRegistry interface {
 	Encoder(format ConfigType) (Encoder, status.Status)
+	EncoderTypes() []ConfigType
 }
 
 // DecoderRegistry returns a Decoder for a given ConfigType.
 type DecoderRegistry interface {
 	Decoder(format ConfigType) (Decoder, status.Status)
+	DecoderTypes() []ConfigType
 }
 
 // CodecRegistry combines EncoderRegistry and DecoderRegistry interfaces.
@@ -561,4 +563,50 @@ func (c iniCodec) Encode(
 	}
 
 	return buf.Bytes(), status.OkStatus()
+}
+
+// EncoderTypes returns all configuration types supported by this registry.
+func (r *DefaultCodecRegistry) EncoderTypes() []ConfigType {
+	return r.supportedCodecTypes()
+}
+
+// DecoderTypes returns all configuration types supported by this registry.
+func (r *DefaultCodecRegistry) DecoderTypes() []ConfigType {
+	return r.supportedCodecTypes()
+}
+
+// supportedCodecTypes returns all configuration types that have a codec.
+func (r *DefaultCodecRegistry) supportedCodecTypes() []ConfigType {
+	configExtMu.RLock()
+
+	types := make([]ConfigType, 0, len(supportedExts))
+	seen := make(map[ConfigType]struct{}, len(supportedExts))
+
+	for _, value := range supportedExts {
+		if _, exists := seen[value.t]; exists {
+			continue
+		}
+
+		seen[value.t] = struct{}{}
+		types = append(types, value.t)
+	}
+
+	configExtMu.RUnlock()
+
+	supported := make([]ConfigType, 0, len(types))
+
+	for _, format := range types {
+		_, ok, st := r.codec(format)
+		if !st.Ok() || !ok {
+			continue
+		}
+
+		supported = append(supported, format)
+	}
+
+	sort.Slice(supported, func(i, j int) bool {
+		return supported[i] < supported[j]
+	})
+
+	return supported
 }

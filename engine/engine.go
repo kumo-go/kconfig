@@ -104,3 +104,8 @@ var SupportedExts = []string{
 	"hcl", "tfvars", "dotenv", "env",
 	"ini", "ini_dot",
 }
+
+// DecoderTypes returns the configuration types supported by the decoder registry.
+func (v *Engine) DecoderTypes() []identity.ConfigType {
+	return v.decoderRegistry.DecoderTypes()
+}
