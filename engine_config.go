@@ -153,7 +153,7 @@ func (c *engineConfig) Sub(key string) ConfigCore {
 
 // View returns a read-only view over the same underlying Engine instance.
 func (c *engineConfig) View() ConfigViewCore {
-	return &viperConfigView{
+	return &engineConfigView{
 		v:          c.v,
 		name:       c.name,
 		configType: c.configType,
@@ -241,30 +241,30 @@ func (c *engineConfig) SetString(key string, value string) {
 	c.v.Set(key, value)
 }
 
-// viperConfigView is a read-only view over an Engine instance.
-type viperConfigView struct {
+// engineConfigView is a read-only view over an Engine instance.
+type engineConfigView struct {
 	v          *engine.Engine
 	name       string
 	configType identity.ConfigType
 }
 
 // Name returns the configuration name.
-func (c *viperConfigView) Name() string {
+func (c *engineConfigView) Name() string {
 	return c.name
 }
 
 // Type returns the configuration format.
-func (c *viperConfigView) Type() identity.ConfigType {
+func (c *engineConfigView) Type() identity.ConfigType {
 	return c.configType
 }
 
 // Clone creates an independent mutable configuration.
-func (c *viperConfigView) Clone() ConfigCore {
+func (c *engineConfigView) Clone() ConfigCore {
 	return newEngineConfigWithType(c.v.Clone(), c.name, c.configType)
 }
 
 // GetRaw returns the raw value associated with key.
-func (c *viperConfigView) GetRaw(key string) (any, status.Status) {
+func (c *engineConfigView) GetRaw(key string) (any, status.Status) {
 	if !c.v.IsSet(key) {
 		return nil, status.NotFoundErrorf("configuration key %q not found", key)
 	}
@@ -273,32 +273,32 @@ func (c *viperConfigView) GetRaw(key string) (any, status.Status) {
 }
 
 // GetBool returns the boolean value associated with key.
-func (c *viperConfigView) GetBool(key string) (bool, status.Status) {
+func (c *engineConfigView) GetBool(key string) (bool, status.Status) {
 	return c.v.GetBool(key)
 }
 
 // GetInt returns the integer value associated with key.
-func (c *viperConfigView) GetInt(key string) (int, status.Status) {
+func (c *engineConfigView) GetInt(key string) (int, status.Status) {
 	return c.v.GetInt(key)
 }
 
 // GetFloat returns the floating-point value associated with key.
-func (c *viperConfigView) GetFloat(key string) (float64, status.Status) {
+func (c *engineConfigView) GetFloat(key string) (float64, status.Status) {
 	return c.v.GetFloat64(key)
 }
 
 // GetString returns the string value associated with key.
-func (c *viperConfigView) GetString(key string) (string, status.Status) {
+func (c *engineConfigView) GetString(key string) (string, status.Status) {
 	return c.v.GetString(key)
 }
 
 // Exists reports whether key exists.
-func (c *viperConfigView) Exists(key string) bool {
+func (c *engineConfigView) Exists(key string) bool {
 	return c.v.IsSet(key)
 }
 
 // Dump serializes the configuration using the specified format.
-func (c *viperConfigView) Dump(configType identity.ConfigType) (string, status.Status) {
+func (c *engineConfigView) Dump(configType identity.ConfigType) (string, status.Status) {
 	if configType == identity.AutoDetectType || configType == identity.UnknownType {
 		return "", status.InvalidArgumentErrorf(
 			"invalid configuration format for dump: %v",
@@ -310,7 +310,7 @@ func (c *viperConfigView) Dump(configType identity.ConfigType) (string, status.S
 }
 
 // ToString returns the effective configuration as indented JSON.
-func (c *viperConfigView) ToString() string {
+func (c *engineConfigView) ToString() string {
 	data, err := json.MarshalIndent(c.v.AllSettings(), "", "  ")
 	if err != nil {
 		return ""
@@ -320,12 +320,12 @@ func (c *viperConfigView) ToString() string {
 }
 
 // ContainPrefix reports whether any configuration key has the given prefix.
-func (c *viperConfigView) ContainPrefix(prefix string) bool {
+func (c *engineConfigView) ContainPrefix(prefix string) bool {
 	return containPrefix(c.v, prefix)
 }
 
 // Sub returns an independent configuration subtree.
-func (c *viperConfigView) Sub(key string) ConfigCore {
+func (c *engineConfigView) Sub(key string) ConfigCore {
 	sub := c.v.Sub(key)
 	if sub == nil {
 		return nil

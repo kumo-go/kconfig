@@ -1,0 +1,36 @@
+app:
+  name: kumo-nested-demo
+
+  http_server:
+    host: 0.0.0.0
+    port: 8080
+    read_timeout: 10s
+    tls:
+      enabled: false
+      cert_file: /etc/kumo/server.crt
+      key_file: /etc/kumo/server.key
+
+  database:
+    driver: postgres
+    host: 127.0.0.1
+    port: 5432
+    name: kumo
+    credentials:
+      username: kumo
+      password: default-password
+    pool:
+      max_open: 50
+      max_idle: 10
+
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    password: default-redis-password
+    database: 0
+
+  logger:
+    level: info
+    format: json
+    output:
+      type: file
+      path: /var/log/kumo/app.log

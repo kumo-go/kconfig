@@ -16,6 +16,8 @@
 package kconfig
 
 import (
+	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/kumo-go/kconfig/identity"
@@ -430,4 +432,156 @@ func (c *ConfigHelper) GetAndSetString(key string, value string) (string, status
 
 	c.ConfigCore.SetString(key, value)
 	return old, status.OkStatus()
+}
+
+// Resolve recursively resolves the configuration value associated with key.
+// Environment variable values are converted to the types of their original
+// configuration values.
+func (c *ConfigHelper) Resolve(key string) (any, status.Status) {
+	value, st := c.ConfigCore.GetRaw(key)
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return c.resolveValue(key, value)
+}
+
+func (c *ConfigHelper) resolveValue(key string, original any) (any, status.Status) {
+	switch node := original.(type) {
+	case map[string]any:
+		resolved := make(map[string]any, len(node))
+
+		for childKey, childValue := range node {
+			childPath := key + "." + childKey
+
+			value, st := c.resolveValue(childPath, childValue)
+			if !st.Ok() {
+				return nil, st
+			}
+
+			resolved[childKey] = value
+		}
+
+		return resolved, status.OkStatus()
+
+	case map[interface{}]interface{}:
+		resolved := make(map[string]any, len(node))
+
+		for childKey, childValue := range node {
+			stringKey, ok := childKey.(string)
+			if !ok {
+				return nil, status.InvalidArgumentErrorf(
+					"configuration key %v is not a string",
+					childKey,
+				)
+			}
+
+			childPath := key + "." + stringKey
+
+			value, st := c.resolveValue(childPath, childValue)
+			if !st.Ok() {
+				return nil, st
+			}
+
+			resolved[stringKey] = value
+		}
+
+		return resolved, status.OkStatus()
+
+	default:
+		value, st := c.ConfigCore.GetRaw(key)
+		if !st.Ok() {
+			return nil, st
+		}
+
+		return convertResolvedValue(key, original, value)
+	}
+}
+
+func convertResolvedValue(key string, original, value any) (any, status.Status) {
+	if original == nil || value == nil {
+		return value, status.OkStatus()
+	}
+
+	if fmt.Sprintf("%T", original) == fmt.Sprintf("%T", value) {
+		return value, status.OkStatus()
+	}
+
+	str, ok := value.(string)
+	if !ok {
+		return nil, status.InvalidArgumentErrorf(
+			"configuration key '%s': cannot convert %T to %T",
+			key,
+			value,
+			original,
+		)
+	}
+
+	switch original.(type) {
+	case bool:
+		converted, err := strconv.ParseBool(str)
+		if err != nil {
+			return nil, status.InvalidArgumentErrorf(
+				"configuration key '%s': invalid bool value %q",
+				key,
+				str,
+			)
+		}
+		return converted, status.OkStatus()
+
+	case int:
+		converted, err := strconv.Atoi(str)
+		if err != nil {
+			return nil, status.InvalidArgumentErrorf(
+				"configuration key '%s': invalid int value %q",
+				key,
+				str,
+			)
+		}
+		return converted, status.OkStatus()
+
+	case int64:
+		converted, err := strconv.ParseInt(str, 10, 64)
+		if err != nil {
+			return nil, status.InvalidArgumentErrorf(
+				"configuration key '%s': invalid int64 value %q",
+				key,
+				str,
+			)
+		}
+		return converted, status.OkStatus()
+
+	case float32:
+		converted, err := strconv.ParseFloat(str, 32)
+		if err != nil {
+			return nil, status.InvalidArgumentErrorf(
+				"configuration key '%s': invalid float32 value %q",
+				key,
+				str,
+			)
+		}
+		return float32(converted), status.OkStatus()
+
+	case float64:
+		converted, err := strconv.ParseFloat(str, 64)
+		if err != nil {
+			return nil, status.InvalidArgumentErrorf(
+				"configuration key '%s': invalid float64 value %q",
+				key,
+				str,
+			)
+		}
+		return converted, status.OkStatus()
+
+	case string:
+		return str, status.OkStatus()
+
+	default:
+		return nil, status.InvalidArgumentErrorf(
+			"configuration key '%s': unsupported conversion from %T to %T",
+			key,
+			value,
+			original,
+		)
+	}
 }
