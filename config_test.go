@@ -917,3 +917,23 @@ func TestCloneConfig(t *testing.T) {
 	got.SetString("name", "changed")
 	requireManagerString(t, source, "name", "original")
 }
+
+func TestLoadStringBackgroundKeepsEnvSettings(t *testing.T) {
+	m := NewManager("background", "online")
+
+	t.Setenv("KCONFIG_BG_PORT", "9090")
+	if st := m.BindEnv("port", "KCONFIG_BG_PORT"); !st.Ok() {
+		t.Fatalf("BindEnv: %v", st)
+	}
+
+	before := m.background()
+	st := m.LoadStringBackground("name: kumo\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
+
+	if m.background() != before {
+		t.Fatal("LoadStringBackground replaced the background configuration")
+	}
+
+	requireManagerString(t, m.Background(), "name", "kumo")
+	requireManagerString(t, m.Background(), "port", "9090")
+}

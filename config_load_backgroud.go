@@ -22,7 +22,10 @@ import (
 )
 
 // LoadStringBackground loads configuration data from a string
-// and sets it as the background configuration.
+// into the existing background configuration.
+//
+// Environment bindings already set on that configuration are kept.
+// A new background core is created only when one does not exist yet.
 func (m *Manager) LoadStringBackground(
 	content string,
 	configType identity.ConfigType,
@@ -43,17 +46,6 @@ func (m *Manager) LoadStringBackground(
 		)
 	}
 
-	background := m.Creator(m.bgName)
-	if background == nil {
-		return status.InternalErrorf(
-			"config creator returned nil",
-		)
-	}
-
-	if st := background.LoadString(content, configType); !st.Ok() {
-		return st
-	}
-
 	m.loadMu.Lock()
 	defer m.loadMu.Unlock()
 
@@ -66,9 +58,18 @@ func (m *Manager) LoadStringBackground(
 		)
 	}
 
-	m.bgConfig = background
+	background := m.bgConfig
+	if background == nil {
+		background = m.Creator(m.bgName)
+		if background == nil {
+			return status.InternalErrorf(
+				"config creator returned nil",
+			)
+		}
+		m.bgConfig = background
+	}
 
-	return status.OkStatus()
+	return background.LoadString(content, configType)
 }
 
 // LoadStringBackgroundAutoDetect loads background configuration data
