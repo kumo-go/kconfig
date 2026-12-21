@@ -308,3 +308,16 @@ func cloneStringMap(src map[string]string) map[string]string {
 
 	return dst
 }
+
+// CloneEnvSettings copies environment variable settings from src.
+func (v *Engine) CloneEnvSettings(src *Engine) {
+	if v == nil || src == nil {
+		return
+	}
+
+	v.env = cloneEnv(src.env)
+	v.envPrefix = src.envPrefix
+	v.automaticEnvApplied = src.automaticEnvApplied
+	v.allowEmptyEnv = src.allowEmptyEnv
+	v.envKeyReplacer = src.envKeyReplacer
+}

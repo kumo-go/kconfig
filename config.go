@@ -49,6 +49,9 @@ type Config struct {
 	onlineConfig   ConfigCore
 	observedConfig ConfigCore
 
+	bgName     string
+	onlineName string
+
 	ConfigRegistry ConfigRegistry
 	Creator        ConfigCreator
 
@@ -60,6 +63,19 @@ type Config struct {
 	observeMu sync.Mutex
 	observer  observe.Observer
 	observing bool
+}
+
+// NewConfig creates a configuration manager with the specified configuration names.
+func NewConfig(bgName, onlineName string) *Config {
+	m := &Config{
+		bgName:     bgName,
+		onlineName: onlineName,
+		Creator:    NewEngineConfig,
+	}
+
+	m.bgConfig = m.Creator(bgName)
+
+	return m
 }
 
 // StartObserve starts observing configuration changes.

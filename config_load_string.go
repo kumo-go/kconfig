@@ -15,3 +15,37 @@
 
 package kconfig
 
+import (
+	"github.com/kumo-go/kconfig/identity"
+	"github.com/kumo-go/status"
+)
+
+// LoadStringBackground loads configuration data from a string
+// and sets it as the background configuration.
+func (m *Config) LoadStringBackground(
+	content string,
+	configType identity.ConfigType,
+) status.Status {
+	if m == nil {
+		return status.InvalidArgumentErrorf("config manager is nil")
+	}
+
+	if m.Creator == nil {
+		return status.FailedPreconditionErrorf(
+			"config creator is not initialized",
+		)
+	}
+
+	background := m.Creator("background")
+	if background == nil {
+		return status.InternalErrorf(
+			"config creator returned nil",
+		)
+	}
+
+	if st := background.LoadString(content, configType); !st.Ok() {
+		return st
+	}
+
+	return m.SetBackground(background)
+}

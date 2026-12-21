@@ -118,6 +118,9 @@ type ConfigCore interface {
 
 	// AllowEmptyEnv controls whether empty environment variables are considered set.
 	AllowEmptyEnv(allow bool)
+
+	// CloneEnvSettings copies environment variable settings from src.
+	CloneEnvSettings(src ConfigCore)
 }
 
 // ConfigHelper provides convenience methods for Config implementations.

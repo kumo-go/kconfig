@@ -156,3 +156,13 @@ func cloneConfigReflectValue(value reflect.Value, visited map[configCloneVisit]r
 		return value
 	}
 }
+
+// CloneEnvSettings copies environment variable settings from src.
+func (c *engineConfig) CloneEnvSettings(src ConfigCore) {
+	source, ok := src.(*engineConfig)
+	if !ok || source == nil {
+		return
+	}
+
+	c.v.CloneEnvSettings(source.v)
+}
