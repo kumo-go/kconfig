@@ -64,6 +64,36 @@ func (c *ConfigWriter) SetString(key string, value string) status.Status {
 	return c.core.SetString(key, value)
 }
 
+// SetRawSlice assigns a raw slice to key.
+func (c *ConfigWriter) SetRawSlice(key string, value []any) status.Status {
+	return c.core.SetRaw(key, value)
+}
+
+// SetBoolSlice assigns a bool slice to key.
+func (c *ConfigWriter) SetBoolSlice(key string, value []bool) status.Status {
+	return c.core.SetRaw(key, value)
+}
+
+// SetIntSlice assigns an int slice to key.
+func (c *ConfigWriter) SetIntSlice(key string, value []int) status.Status {
+	return c.core.SetRaw(key, value)
+}
+
+// SetFloatSlice assigns a float64 slice to key.
+func (c *ConfigWriter) SetFloatSlice(key string, value []float64) status.Status {
+	return c.core.SetRaw(key, value)
+}
+
+// SetStringSlice assigns a string slice to key.
+func (c *ConfigWriter) SetStringSlice(key string, value []string) status.Status {
+	return c.core.SetRaw(key, value)
+}
+
+// SetMap assigns a map to key.
+func (c *ConfigWriter) SetMap(key string, value map[string]any) status.Status {
+	return c.core.SetRaw(key, value)
+}
+
 // LoadString loads configuration data from the supplied string
 // using the specified configuration type.
 func (c *ConfigWriter) LoadString(content string, configType identity.ConfigType) status.Status {
@@ -165,6 +195,72 @@ func (c *ConfigWriter) SetStringIfNotExists(key string, value string) status.Sta
 	return c.core.SetString(key, value)
 }
 
+// SetRawSliceIfNotExists assigns value to key only when key does not already exist.
+// It returns AlreadyExists when key is present; otherwise it writes the value
+// and returns OK.
+func (c *ConfigWriter) SetRawSliceIfNotExists(key string, value []any) status.Status {
+	if c.core.View().Exists(key) {
+		return status.AlreadyExistsErrorf("key '%s' already exists", key)
+	}
+
+	return c.SetRawSlice(key, value)
+}
+
+// SetBoolSliceIfNotExists assigns value to key only when key does not already exist.
+// It returns AlreadyExists when key is present; otherwise it writes the value
+// and returns OK.
+func (c *ConfigWriter) SetBoolSliceIfNotExists(key string, value []bool) status.Status {
+	if c.core.View().Exists(key) {
+		return status.AlreadyExistsErrorf("key '%s' already exists", key)
+	}
+
+	return c.SetBoolSlice(key, value)
+}
+
+// SetIntSliceIfNotExists assigns value to key only when key does not already exist.
+// It returns AlreadyExists when key is present; otherwise it writes the value
+// and returns OK.
+func (c *ConfigWriter) SetIntSliceIfNotExists(key string, value []int) status.Status {
+	if c.core.View().Exists(key) {
+		return status.AlreadyExistsErrorf("key '%s' already exists", key)
+	}
+
+	return c.SetIntSlice(key, value)
+}
+
+// SetFloatSliceIfNotExists assigns value to key only when key does not already exist.
+// It returns AlreadyExists when key is present; otherwise it writes the value
+// and returns OK.
+func (c *ConfigWriter) SetFloatSliceIfNotExists(key string, value []float64) status.Status {
+	if c.core.View().Exists(key) {
+		return status.AlreadyExistsErrorf("key '%s' already exists", key)
+	}
+
+	return c.SetFloatSlice(key, value)
+}
+
+// SetStringSliceIfNotExists assigns value to key only when key does not already exist.
+// It returns AlreadyExists when key is present; otherwise it writes the value
+// and returns OK.
+func (c *ConfigWriter) SetStringSliceIfNotExists(key string, value []string) status.Status {
+	if c.core.View().Exists(key) {
+		return status.AlreadyExistsErrorf("key '%s' already exists", key)
+	}
+
+	return c.SetStringSlice(key, value)
+}
+
+// SetMapIfNotExists assigns value to key only when key does not already exist.
+// It returns AlreadyExists when key is present; otherwise it writes the value
+// and returns OK.
+func (c *ConfigWriter) SetMapIfNotExists(key string, value map[string]any) status.Status {
+	if c.core.View().Exists(key) {
+		return status.AlreadyExistsErrorf("key '%s' already exists", key)
+	}
+
+	return c.SetMap(key, value)
+}
+
 ///////////////////////////////////////////////////////////////////
 // set if exists
 
@@ -216,6 +312,66 @@ func (c *ConfigWriter) SetStringIfExists(key string, value string) status.Status
 	}
 
 	return c.core.SetString(key, value)
+}
+
+// SetRawSliceIfExists assigns value to key only when key already exists.
+// It returns NotFound without writing when key is absent.
+func (c *ConfigWriter) SetRawSliceIfExists(key string, value []any) status.Status {
+	if !c.core.View().Exists(key) {
+		return status.NotFoundErrorf("key '%s' does not exist", key)
+	}
+
+	return c.SetRawSlice(key, value)
+}
+
+// SetBoolSliceIfExists assigns value to key only when key already exists.
+// It returns NotFound without writing when key is absent.
+func (c *ConfigWriter) SetBoolSliceIfExists(key string, value []bool) status.Status {
+	if !c.core.View().Exists(key) {
+		return status.NotFoundErrorf("key '%s' does not exist", key)
+	}
+
+	return c.SetBoolSlice(key, value)
+}
+
+// SetIntSliceIfExists assigns value to key only when key already exists.
+// It returns NotFound without writing when key is absent.
+func (c *ConfigWriter) SetIntSliceIfExists(key string, value []int) status.Status {
+	if !c.core.View().Exists(key) {
+		return status.NotFoundErrorf("key '%s' does not exist", key)
+	}
+
+	return c.SetIntSlice(key, value)
+}
+
+// SetFloatSliceIfExists assigns value to key only when key already exists.
+// It returns NotFound without writing when key is absent.
+func (c *ConfigWriter) SetFloatSliceIfExists(key string, value []float64) status.Status {
+	if !c.core.View().Exists(key) {
+		return status.NotFoundErrorf("key '%s' does not exist", key)
+	}
+
+	return c.SetFloatSlice(key, value)
+}
+
+// SetStringSliceIfExists assigns value to key only when key already exists.
+// It returns NotFound without writing when key is absent.
+func (c *ConfigWriter) SetStringSliceIfExists(key string, value []string) status.Status {
+	if !c.core.View().Exists(key) {
+		return status.NotFoundErrorf("key '%s' does not exist", key)
+	}
+
+	return c.SetStringSlice(key, value)
+}
+
+// SetMapIfExists assigns value to key only when key already exists.
+// It returns NotFound without writing when key is absent.
+func (c *ConfigWriter) SetMapIfExists(key string, value map[string]any) status.Status {
+	if !c.core.View().Exists(key) {
+		return status.NotFoundErrorf("key '%s' does not exist", key)
+	}
+
+	return c.SetMap(key, value)
 }
 
 ///////////////////////////////////////////////////////////////////

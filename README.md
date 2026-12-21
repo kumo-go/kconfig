@@ -15,7 +15,7 @@ A configuration value lives on one `ConfigCore`. Callers read it through a `Conf
 - **Read and write split**: `ConfigView` exposes reads. `ConfigWriter` exposes writes, environment settings, and conditional updates.
 - **Read-only handles**: `Background()`, `Online()`, and `Observed()` each return a `ConfigView` over the current configuration.
 - **Environment overrides**: Bind keys with `BindEnv` before load. Unbound keys keep their file values.
-- **Typed access**: `GetString`, `GetInt`, `GetBool`, and `GetFloat` return a value and a `status.Status`.
+- **Typed access**: `GetString`, `GetInt`, `GetBool`, `GetFloat`, slice getters, and `GetMap` return a value and a `status.Status`.
 - **Resolution**: `Resolve` walks a subtree and converts environment overrides back to the original value types.
 - **Struct decoding**: Decode a resolved value into an application struct.
 
@@ -148,6 +148,12 @@ Read through a `ConfigView`. Getters return the value and a status. A missing ke
 | `GetInt(key)` | `int`, status |
 | `GetFloat(key)` | `float64`, status |
 | `GetString(key)` | `string`, status |
+| `GetRawSlice(key)` | `[]any`, status |
+| `GetBoolSlice(key)` | `[]bool`, status |
+| `GetIntSlice(key)` | `[]int`, status |
+| `GetFloatSlice(key)` | `[]float64`, status |
+| `GetStringSlice(key)` | `[]string`, status |
+| `GetMap(key)` | `map[string]any`, status |
 | `Exists(key)` | `bool` |
 | `ContainPrefix(prefix)` | `bool` |
 | `Sub(key)` | `ConfigCore` copy of the subtree |
@@ -170,7 +176,7 @@ if online.Exists("app.database") {
 }
 ```
 
-`Get*OrDefault` returns the fallback when the read status is not OK. `Get*OrDie` panics with that status.
+`Get*OrDefault` returns the fallback when the read status is not OK. `Get*OrDie` panics with that status. Slice getters and `GetMap` have the same `OrDefault` and `OrDie` forms. A missing key is `NotFound`. A value that cannot be converted is `InvalidArgument`. An empty slice or empty map is a successful read.
 
 ## Resolve and Decode
 
@@ -207,6 +213,19 @@ if err := mapstructure.Decode(resolved, &app); err != nil {
 
 Writes go through a `ConfigWriter`. Every write returns a `status.Status`, including `SetString`, `SetInt`, `LoadString`, `BindEnv`, and the environment setters.
 
+Slice and map writes match the getters. Each one also has `IfNotExists` and `IfExists`.
+
+| Method | Value |
+|---|---|
+| `SetRawSlice` | `[]any` |
+| `SetBoolSlice` | `[]bool` |
+| `SetIntSlice` | `[]int` |
+| `SetFloatSlice` | `[]float64` |
+| `SetStringSlice` | `[]string` |
+| `SetMap` | `map[string]any` |
+
+A write replaces the previous value. The previous type is not checked. A nil slice or nil map is stored as nil.
+
 ```go
 writer, st := conf.BackgroundWriter()
 if !st.Ok() {
@@ -217,6 +236,9 @@ if st := writer.SetString("app.name", "kumo"); !st.Ok() {
 	panic(st)
 }
 if st := writer.SetIntIfNotExists("app.http.port", 8080); !st.Ok() {
+	panic(st)
+}
+if st := writer.SetStringSlice("app.tags", []string{"api", "worker"}); !st.Ok() {
 	panic(st)
 }
 ```

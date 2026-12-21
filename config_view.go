@@ -17,6 +17,7 @@ package kconfig
 import (
 	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/status"
+	"github.com/spf13/cast"
 )
 
 // ConfigView holds a ConfigCore and exposes its read operations.
@@ -67,6 +68,78 @@ func (c *ConfigView) GetFloat(key string) (float64, status.Status) {
 // It returns a non-OK status if the key does not exist or cannot be converted.
 func (c *ConfigView) GetString(key string) (string, status.Status) {
 	return c.core.GetString(key)
+}
+
+// GetRawSlice returns the value associated with key as a slice of raw values.
+// It returns a non-OK status if the key does not exist or cannot be converted.
+func (c *ConfigView) GetRawSlice(key string) ([]any, status.Status) {
+	return getSlice(c, key, cast.ToSliceE)
+}
+
+// GetBoolSlice returns the value associated with key as a slice of bools.
+// It returns a non-OK status if the key does not exist or cannot be converted.
+func (c *ConfigView) GetBoolSlice(key string) ([]bool, status.Status) {
+	return getSlice(c, key, cast.ToBoolSliceE)
+}
+
+// GetIntSlice returns the value associated with key as a slice of ints.
+// It returns a non-OK status if the key does not exist or cannot be converted.
+func (c *ConfigView) GetIntSlice(key string) ([]int, status.Status) {
+	return getSlice(c, key, cast.ToIntSliceE)
+}
+
+// GetFloatSlice returns the value associated with key as a slice of float64s.
+// It returns a non-OK status if the key does not exist or cannot be converted.
+func (c *ConfigView) GetFloatSlice(key string) ([]float64, status.Status) {
+	return getSlice(c, key, cast.ToFloat64SliceE)
+}
+
+// GetStringSlice returns the value associated with key as a slice of strings.
+// It returns a non-OK status if the key does not exist or cannot be converted.
+func (c *ConfigView) GetStringSlice(key string) ([]string, status.Status) {
+	return getSlice(c, key, cast.ToStringSliceE)
+}
+
+// GetMap returns the value associated with key as a map.
+// It returns a non-OK status if the key does not exist or cannot be converted.
+func (c *ConfigView) GetMap(key string) (map[string]any, status.Status) {
+	value, st := c.GetRaw(key)
+	if !st.Ok() {
+		return nil, st
+	}
+
+	result, err := cast.ToStringMapE(value)
+	if err != nil {
+		return nil, status.InvalidArgumentErrorf(
+			"convert key %q to map: %v",
+			key,
+			err,
+		)
+	}
+
+	return result, status.OkStatus()
+}
+
+func getSlice[T any](
+	c *ConfigView,
+	key string,
+	convert func(any) ([]T, error),
+) ([]T, status.Status) {
+	value, st := c.GetRaw(key)
+	if !st.Ok() {
+		return nil, st
+	}
+
+	result, err := convert(value)
+	if err != nil {
+		return nil, status.InvalidArgumentErrorf(
+			"convert key %q to slice: %v",
+			key,
+			err,
+		)
+	}
+
+	return result, status.OkStatus()
 }
 
 // Exists reports whether key exists in the configuration.
@@ -221,6 +294,66 @@ func (c *ConfigView) GetStringOrDie(key string) string {
 	return value
 }
 
+// GetRawSliceOrDie returns the raw slice associated with key.
+// It panics with the returned status if the value cannot be read.
+func (c *ConfigView) GetRawSliceOrDie(key string) []any {
+	value, st := c.GetRawSlice(key)
+	if !st.Ok() {
+		panic(st)
+	}
+	return value
+}
+
+// GetBoolSliceOrDie returns the bool slice associated with key.
+// It panics with the returned status if the value cannot be read.
+func (c *ConfigView) GetBoolSliceOrDie(key string) []bool {
+	value, st := c.GetBoolSlice(key)
+	if !st.Ok() {
+		panic(st)
+	}
+	return value
+}
+
+// GetIntSliceOrDie returns the int slice associated with key.
+// It panics with the returned status if the value cannot be read.
+func (c *ConfigView) GetIntSliceOrDie(key string) []int {
+	value, st := c.GetIntSlice(key)
+	if !st.Ok() {
+		panic(st)
+	}
+	return value
+}
+
+// GetFloatSliceOrDie returns the float64 slice associated with key.
+// It panics with the returned status if the value cannot be read.
+func (c *ConfigView) GetFloatSliceOrDie(key string) []float64 {
+	value, st := c.GetFloatSlice(key)
+	if !st.Ok() {
+		panic(st)
+	}
+	return value
+}
+
+// GetStringSliceOrDie returns the string slice associated with key.
+// It panics with the returned status if the value cannot be read.
+func (c *ConfigView) GetStringSliceOrDie(key string) []string {
+	value, st := c.GetStringSlice(key)
+	if !st.Ok() {
+		panic(st)
+	}
+	return value
+}
+
+// GetMapOrDie returns the map associated with key.
+// It panics with the returned status if the value cannot be read.
+func (c *ConfigView) GetMapOrDie(key string) map[string]any {
+	value, st := c.GetMap(key)
+	if !st.Ok() {
+		panic(st)
+	}
+	return value
+}
+
 ///////////////////////////////////////////////////////////////////
 // getters or default
 
@@ -268,6 +401,66 @@ func (c *ConfigView) GetFloatOrDefault(key string, defaultValue float64) float64
 // defaultValue when the read returns any non-OK status.
 func (c *ConfigView) GetStringOrDefault(key string, defaultValue string) string {
 	value, st := c.GetString(key)
+	if !st.Ok() {
+		return defaultValue
+	}
+	return value
+}
+
+// GetRawSliceOrDefault returns the raw slice associated with key, or
+// defaultValue when the read returns any non-OK status.
+func (c *ConfigView) GetRawSliceOrDefault(key string, defaultValue []any) []any {
+	value, st := c.GetRawSlice(key)
+	if !st.Ok() {
+		return defaultValue
+	}
+	return value
+}
+
+// GetBoolSliceOrDefault returns the bool slice associated with key, or
+// defaultValue when the read returns any non-OK status.
+func (c *ConfigView) GetBoolSliceOrDefault(key string, defaultValue []bool) []bool {
+	value, st := c.GetBoolSlice(key)
+	if !st.Ok() {
+		return defaultValue
+	}
+	return value
+}
+
+// GetIntSliceOrDefault returns the int slice associated with key, or
+// defaultValue when the read returns any non-OK status.
+func (c *ConfigView) GetIntSliceOrDefault(key string, defaultValue []int) []int {
+	value, st := c.GetIntSlice(key)
+	if !st.Ok() {
+		return defaultValue
+	}
+	return value
+}
+
+// GetFloatSliceOrDefault returns the float64 slice associated with key, or
+// defaultValue when the read returns any non-OK status.
+func (c *ConfigView) GetFloatSliceOrDefault(key string, defaultValue []float64) []float64 {
+	value, st := c.GetFloatSlice(key)
+	if !st.Ok() {
+		return defaultValue
+	}
+	return value
+}
+
+// GetStringSliceOrDefault returns the string slice associated with key, or
+// defaultValue when the read returns any non-OK status.
+func (c *ConfigView) GetStringSliceOrDefault(key string, defaultValue []string) []string {
+	value, st := c.GetStringSlice(key)
+	if !st.Ok() {
+		return defaultValue
+	}
+	return value
+}
+
+// GetMapOrDefault returns the map associated with key, or defaultValue
+// when the read returns any non-OK status.
+func (c *ConfigView) GetMapOrDefault(key string, defaultValue map[string]any) map[string]any {
+	value, st := c.GetMap(key)
 	if !st.Ok() {
 		return defaultValue
 	}

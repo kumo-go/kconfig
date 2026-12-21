@@ -336,14 +336,24 @@ func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 	requireManagerString(t, online, "previous", "first")
 	requireManagerString(t, online, "processed", "second")
 
-	// A manager must not be initialized with another configuration source.
 	secondPath := writeManagerTestConfig(t, "name: third\n")
 
 	st = m.LoadLocalFile(secondPath)
-	requireManagerStatusError(t, st)
+	requireManagerStatusOK(t, st)
 
-	if trigger.loadCalls != 1 || trigger.updateCalls != 1 {
-		t.Fatal("triggers should not run when loading a second source")
+	if trigger.loadCalls != 1 {
+		t.Fatalf("OnLoad calls = %d, want 1", trigger.loadCalls)
+	}
+	if trigger.updateCalls != 2 {
+		t.Fatalf("OnUpdate calls = %d, want 2", trigger.updateCalls)
+	}
+	requireManagerString(t, m.Online(), "previous", "second")
+	requireManagerString(t, m.Online(), "processed", "third")
+
+	st = m.LoadLocalFile(secondPath)
+	requireManagerStatusOK(t, st)
+	if trigger.updateCalls != 2 {
+		t.Fatalf("OnUpdate calls = %d, want 2 after unchanged reload", trigger.updateCalls)
 	}
 }
 

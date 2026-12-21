@@ -295,16 +295,16 @@ func (o *EtcdObserver) Start(receiver Receiver) status.Status {
 	return status.OkStatus()
 }
 
-// Stop pauses watching the etcd configuration key.
-//
-// The etcd client and worker routine are retained.
-// A subsequent Start resumes observation.
+// Stop stops watching and closes the etcd client when one is open.
 func (o *EtcdObserver) Stop() status.Status {
 	o.mu.Lock()
 
+	client := o.client
+	o.client = nil
+
 	if !o.running {
 		o.mu.Unlock()
-		return status.OkStatus()
+		return closeEtcdClient(client)
 	}
 
 	o.running = false
@@ -327,6 +327,21 @@ func (o *EtcdObserver) Stop() status.Status {
 		o.done = nil
 	}
 	o.mu.Unlock()
+
+	return closeEtcdClient(client)
+}
+
+func closeEtcdClient(client *clientv3.Client) status.Status {
+	if client == nil {
+		return status.OkStatus()
+	}
+
+	if err := client.Close(); err != nil {
+		return status.InternalWrap(
+			"failed to close etcd client",
+			err,
+		)
+	}
 
 	return status.OkStatus()
 }
