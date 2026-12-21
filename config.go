@@ -37,12 +37,15 @@ type ConfigRegistry interface {
 type ConfigCreator func(name string) ConfigCore
 
 var (
-	GConfig = Config{
+	GConfig = Manager{
 		Creator: NewEngineConfig,
+	}
+	GConfigOption = ConfigOption{
+		ImmutablePanic: true,
 	}
 )
 
-type Config struct {
+type Manager struct {
 	mu sync.RWMutex
 
 	bgConfig       ConfigCore
@@ -65,9 +68,9 @@ type Config struct {
 	observing bool
 }
 
-// NewConfig creates a configuration manager with the specified configuration names.
-func NewConfig(bgName, onlineName string) *Config {
-	m := &Config{
+// NewManager creates a configuration manager with the specified configuration names.
+func NewManager(bgName, onlineName string) *Manager {
+	m := &Manager{
 		bgName:     bgName,
 		onlineName: onlineName,
 		Creator:    NewEngineConfig,
@@ -82,7 +85,7 @@ func NewConfig(bgName, onlineName string) *Config {
 //
 // The observer must have completed Bootstrap and its initial configuration
 // must already have been applied using ApplyStandard.
-func (m *Config) StartObserve() status.Status {
+func (m *Manager) StartObserve() status.Status {
 	m.observeMu.Lock()
 	defer m.observeMu.Unlock()
 
@@ -109,7 +112,7 @@ func (m *Config) StartObserve() status.Status {
 // StopObserve stops observing configuration changes.
 //
 // The observer remains assigned to this manager and can be started again.
-func (m *Config) StopObserve() status.Status {
+func (m *Manager) StopObserve() status.Status {
 	m.observeMu.Lock()
 	defer m.observeMu.Unlock()
 
@@ -135,7 +138,7 @@ func (m *Config) StopObserve() status.Status {
 //
 // The Observer commits the new Standard after this method returns OK.
 // Therefore, this method must not call ApplyStandard.
-func (m *Config) ReceiveItem(item observe.Item) status.Status {
+func (m *Manager) ReceiveItem(item observe.Item) status.Status {
 	m.loadMu.Lock()
 	defer m.loadMu.Unlock()
 
@@ -185,14 +188,22 @@ func (m *Config) ReceiveItem(item observe.Item) status.Status {
 		)
 	}
 
-	m.observedConfig = loadConf
-	m.onlineConfig = result
+	m.publish(loadConf, result)
 
 	return status.OkStatus()
 }
 
+// publish stores the loaded configuration and freezes the background configuration.
+func (m *Manager) publish(loadConf, result ConfigCore) {
+	m.observedConfig = loadConf
+	m.onlineConfig = result
+	if m.bgConfig != nil {
+		m.bgConfig.Immutable()
+	}
+}
+
 // OnLoad processes the initial configuration.
-func (m *Config) OnLoad(loadConf ConfigCore) (ConfigCore, status.Status) {
+func (m *Manager) OnLoad(loadConf ConfigCore) (ConfigCore, status.Status) {
 	triggers := m.ConfigTriggers()
 
 	if len(triggers) == 0 {
@@ -226,7 +237,7 @@ func (m *Config) OnLoad(loadConf ConfigCore) (ConfigCore, status.Status) {
 }
 
 // OnChange processes a configuration update.
-func (m *Config) OnChange(loadConf ConfigCore) (ConfigCore, status.Status) {
+func (m *Manager) OnChange(loadConf ConfigCore) (ConfigCore, status.Status) {
 	triggers := m.ConfigTriggers()
 
 	if len(triggers) == 0 {
@@ -260,7 +271,7 @@ func (m *Config) OnChange(loadConf ConfigCore) (ConfigCore, status.Status) {
 }
 
 // ConfigTriggers returns the registered triggers.
-func (m *Config) ConfigTriggers() []ConfigTrigger {
+func (m *Manager) ConfigTriggers() []ConfigTrigger {
 	if m.ConfigRegistry == nil {
 		return nil
 	}

@@ -47,7 +47,7 @@ func ExampleNewEngineConfig() {
 	// kumo:8080
 }
 
-func ExampleConfig_LoadLocalFile() {
+func ExampleManager_LoadLocalFile() {
 	dir, err := os.MkdirTemp("", "kconfig-example-*")
 	if err != nil {
 		panic(err)
@@ -59,7 +59,7 @@ func ExampleConfig_LoadLocalFile() {
 		panic(err)
 	}
 
-	manager := kconfig.NewConfig("background", "application")
+	manager := kconfig.NewManager("background", "application")
 
 	if st := manager.LoadLocalFile(path); !st.Ok() {
 		panic(st)
@@ -76,7 +76,7 @@ func ExampleConfig_LoadLocalFile() {
 	// kumo
 }
 
-func ExampleConfig_StartObserve() {
+func ExampleManager_StartObserve() {
 	dir, err := os.MkdirTemp("", "kconfig-observe-example-*")
 	if err != nil {
 		panic(err)
@@ -88,7 +88,7 @@ func ExampleConfig_StartObserve() {
 		panic(err)
 	}
 
-	manager := kconfig.NewConfig("background", "application")
+	manager := kconfig.NewManager("background", "application")
 
 	if st := manager.LoadLocalFile(path); !st.Ok() {
 		panic(st)

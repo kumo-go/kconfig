@@ -93,7 +93,7 @@ func main() {
 	}
 
 	// Create the configuration manager.
-	conf := kconfig.NewConfig("background", "nested")
+	conf := kconfig.NewManager("background", "nested")
 
 	// Preload environment variable bindings into Background.
 	conf.BindEnvOrDie("app.name", "APP_NAME")

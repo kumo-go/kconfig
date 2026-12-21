@@ -17,7 +17,7 @@ func LoadIdentity(id identity.Identity) status.Status {
 }
 
 // LoadEtcd loads configuration using an Etcd observer.
-func (m *Config) LoadEtcd(
+func (m *Manager) LoadEtcd(
 	path string,
 	endpoints []identity.Uri,
 ) status.Status {
@@ -32,7 +32,7 @@ func (m *Config) LoadEtcd(
 
 // loadConfigFile resolves the configuration identity from a path,
 // then delegates the loading process to loadIdentity.
-func (m *Config) loadConfigFile(
+func (m *Manager) loadConfigFile(
 	path string,
 	observer observe.Observer,
 	option observe.Option,
@@ -60,7 +60,7 @@ func (m *Config) loadConfigFile(
 
 // loadIdentity performs the complete configuration loading process
 // using an already resolved Identity and the supplied Observer.
-func (m *Config) loadIdentity(
+func (m *Manager) loadIdentity(
 	id identity.Identity,
 	observer observe.Observer,
 	option observe.Option,
@@ -158,15 +158,14 @@ func (m *Config) loadIdentity(
 	}
 
 	// Publish the successfully initialized configuration and Observer.
-	m.observedConfig = loadConf
-	m.onlineConfig = result
+	m.publish(loadConf, result)
 	m.observer = observer
 
 	return status.OkStatus()
 }
 
 // LoadLocalFile loads configuration from a local file.
-func (m *Config) LoadLocalFile(path string) status.Status {
+func (m *Manager) LoadLocalFile(path string) status.Status {
 	return m.loadConfigFile(
 		path,
 		observe.NewLocalFileObserver(),
@@ -175,7 +174,7 @@ func (m *Config) LoadLocalFile(path string) status.Status {
 }
 
 // LoadIdentity loads configuration from a local file Identity.
-func (m *Config) LoadIdentity(id identity.Identity) status.Status {
+func (m *Manager) LoadIdentity(id identity.Identity) status.Status {
 	if id.Url.Type != identity.LocalFileType {
 		return status.InvalidArgumentErrorf(
 			"identity is not a local file",
@@ -197,7 +196,7 @@ func (m *Config) LoadIdentity(id identity.Identity) status.Status {
 }
 
 // LoadPeriod loads configuration using a periodic observer.
-func (m *Config) LoadPeriod(path string) status.Status {
+func (m *Manager) LoadPeriod(path string) status.Status {
 	return m.loadConfigFile(
 		path,
 		observe.NewPeriodLocalObserver(),
@@ -206,7 +205,7 @@ func (m *Config) LoadPeriod(path string) status.Status {
 }
 
 // LoadHTTP loads configuration using an HTTP observer.
-func (m *Config) LoadHTTP(path string) status.Status {
+func (m *Manager) LoadHTTP(path string) status.Status {
 	return m.loadConfigFile(
 		path,
 		observe.NewHTTPObserver(),
@@ -215,7 +214,7 @@ func (m *Config) LoadHTTP(path string) status.Status {
 }
 
 // LoadRedis loads configuration using a Redis observer.
-func (m *Config) LoadRedis(path string) status.Status {
+func (m *Manager) LoadRedis(path string) status.Status {
 	return m.loadConfigFile(
 		path,
 		observe.NewRedisObserver(),
@@ -224,7 +223,7 @@ func (m *Config) LoadRedis(path string) status.Status {
 }
 
 // LoadString loads configuration data from a string.
-func (m *Config) LoadString(
+func (m *Manager) LoadString(
 	content string,
 	configType identity.ConfigType,
 ) status.Status {
@@ -291,15 +290,14 @@ func (m *Config) LoadString(
 		)
 	}
 
-	m.observedConfig = loadConf
-	m.onlineConfig = result
+	m.publish(loadConf, result)
 
 	return status.OkStatus()
 }
 
 // LoadStringAutoDetect loads configuration data from a string
 // and automatically detects the configuration format.
-func (m *Config) LoadStringAutoDetect(
+func (m *Manager) LoadStringAutoDetect(
 	content string,
 ) status.Status {
 	return m.LoadString(content, identity.AutoDetectType)

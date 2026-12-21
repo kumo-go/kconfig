@@ -23,7 +23,7 @@ import (
 
 // LoadStringBackground loads configuration data from a string
 // and sets it as the background configuration.
-func (m *Config) LoadStringBackground(
+func (m *Manager) LoadStringBackground(
 	content string,
 	configType identity.ConfigType,
 ) status.Status {
@@ -73,7 +73,7 @@ func (m *Config) LoadStringBackground(
 
 // LoadStringBackgroundAutoDetect loads background configuration data
 // from a string and automatically detects the configuration format.
-func (m *Config) LoadStringBackgroundAutoDetect(
+func (m *Manager) LoadStringBackgroundAutoDetect(
 	content string,
 ) status.Status {
 	return m.LoadStringBackground(content, identity.AutoDetectType)
@@ -81,7 +81,7 @@ func (m *Config) LoadStringBackgroundAutoDetect(
 
 // LoadLocalFileBackground loads configuration from a local file into
 // the background configuration without starting observation.
-func (m *Config) LoadLocalFileBackground(path string) status.Status {
+func (m *Manager) LoadLocalFileBackground(path string) status.Status {
 	if m == nil {
 		return status.InvalidArgumentErrorf("config manager is nil")
 	}

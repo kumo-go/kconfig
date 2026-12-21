@@ -116,7 +116,7 @@ func TestConfigManagerConfigAccessors(t *testing.T) {
 	observed := newManagerTestConfig(t, "observed")
 	observed.SetString("name", "observed")
 
-	m := Config{
+	m := Manager{
 		bgConfig:       bg,
 		onlineConfig:   online,
 		observedConfig: observed,
@@ -126,7 +126,7 @@ func TestConfigManagerConfigAccessors(t *testing.T) {
 	requireManagerString(t, m.Online(), "name", "online")
 	requireManagerString(t, m.Observed(), "name", "observed")
 
-	// Accessors return independent read-only snapshots.
+	// Accessors are read-only views of the same configuration.
 	bgView := m.Background()
 	onlineView := m.Online()
 	observedView := m.Observed()
@@ -135,13 +135,13 @@ func TestConfigManagerConfigAccessors(t *testing.T) {
 	online.SetString("name", "changed-online")
 	observed.SetString("name", "changed-observed")
 
-	requireManagerString(t, bgView, "name", "background")
-	requireManagerString(t, onlineView, "name", "online")
-	requireManagerString(t, observedView, "name", "observed")
+	requireManagerString(t, bgView, "name", "changed-background")
+	requireManagerString(t, onlineView, "name", "changed-online")
+	requireManagerString(t, observedView, "name", "changed-observed")
 }
 
 func TestConfigManagerConfigAccessorsNil(t *testing.T) {
-	m := Config{}
+	m := Manager{}
 
 	if m.Background() != nil {
 		t.Fatal("Background() should return nil")
@@ -161,24 +161,24 @@ func TestConfigManagerConfigAccessorsNil(t *testing.T) {
 func TestConfigManagerLoadLocalFileValidation(t *testing.T) {
 	tests := []struct {
 		name    string
-		manager *Config
+		manager *Manager
 		path    string
 	}{
 		{
 			name: "empty path",
-			manager: &Config{
+			manager: &Manager{
 				Creator: NewEngineConfig,
 			},
 			path: "",
 		},
 		{
 			name:    "nil creator",
-			manager: &Config{},
+			manager: &Manager{},
 			path:    "config.yaml",
 		},
 		{
 			name: "nil config creator result",
-			manager: &Config{
+			manager: &Manager{
 				Creator: func(string) ConfigCore {
 					return nil
 				},
@@ -197,7 +197,7 @@ func TestConfigManagerLoadLocalFileValidation(t *testing.T) {
 }
 
 func TestConfigManagerLoadLocalFileLoadFailure(t *testing.T) {
-	m := Config{
+	m := Manager{
 		Creator: NewEngineConfig,
 	}
 
@@ -214,7 +214,7 @@ func TestConfigManagerLoadLocalFileLoadFailure(t *testing.T) {
 func TestConfigManagerLoadLocalFileInitialLoad(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
-	m := Config{
+	m := Manager{
 		bgName:     "background",
 		onlineName: "online",
 		Creator:    NewEngineConfig,
@@ -251,7 +251,7 @@ func TestConfigManagerLoadLocalFileUsesOnLoad(t *testing.T) {
 		},
 	}
 
-	m := Config{
+	m := Manager{
 		bgName:         "background",
 		onlineName:     "online",
 		bgConfig:       NewEngineConfig("background"),
@@ -303,7 +303,7 @@ func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 		},
 	}
 
-	m := Config{
+	m := Manager{
 		bgName:         "background",
 		onlineName:     "online",
 		bgConfig:       NewEngineConfig("background"),
@@ -358,7 +358,7 @@ func TestConfigManagerLoadLocalFileTriggerFailure(t *testing.T) {
 		},
 	}
 
-	m := Config{
+	m := Manager{
 		bgName:         "background",
 		onlineName:     "online",
 		bgConfig:       NewEngineConfig("background"),
@@ -389,7 +389,7 @@ func TestConfigManagerLoadLocalFileNilTrigger(t *testing.T) {
 		},
 	}
 
-	m := Config{
+	m := Manager{
 		bgName:     "background",
 		onlineName: "online",
 		bgConfig:   NewEngineConfig("background"),
@@ -413,7 +413,7 @@ func TestConfigManagerLoadLocalFileCreatorReturnsNilOutput(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	calls := 0
-	m := Config{
+	m := Manager{
 		bgName:     "background",
 		onlineName: "online",
 		bgConfig:   NewEngineConfig("background"),
@@ -452,7 +452,7 @@ func TestConfigManagerOnLoadWithoutTriggers(t *testing.T) {
 	source := newManagerTestConfig(t, "source")
 	source.SetString("name", "original")
 
-	m := Config{
+	m := Manager{
 		Creator: NewEngineConfig,
 	}
 
@@ -472,7 +472,7 @@ func TestConfigManagerOnLoadWithoutTriggers(t *testing.T) {
 func TestConfigManagerOnLoadWithoutCreator(t *testing.T) {
 	source := newManagerTestConfig(t, "source")
 
-	m := Config{
+	m := Manager{
 		ConfigRegistry: &managerTestRegistry{
 			triggers: []ConfigTrigger{&managerTestTrigger{}},
 		},
@@ -489,7 +489,7 @@ func TestConfigManagerOnLoadWithoutCreator(t *testing.T) {
 func TestConfigManagerOnLoadNilOutput(t *testing.T) {
 	source := newManagerTestConfig(t, "source")
 
-	m := Config{
+	m := Manager{
 		Creator: func(string) ConfigCore {
 			return nil
 		},
@@ -516,7 +516,7 @@ func TestConfigManagerOnLoadTriggerFailure(t *testing.T) {
 		},
 	}
 
-	m := Config{
+	m := Manager{
 		bgConfig:       newManagerTestConfig(t, "background"),
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
@@ -534,7 +534,7 @@ func TestConfigManagerOnChangeWithoutTriggers(t *testing.T) {
 	source := newManagerTestConfig(t, "source")
 	source.SetString("name", "original")
 
-	m := Config{
+	m := Manager{
 		Creator: NewEngineConfig,
 	}
 
@@ -576,7 +576,7 @@ func TestConfigManagerOnChangeTrigger(t *testing.T) {
 		},
 	}
 
-	m := Config{
+	m := Manager{
 		onlineConfig:   online,
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
@@ -603,7 +603,7 @@ func TestConfigManagerOnChangeTriggerFailure(t *testing.T) {
 		},
 	}
 
-	m := Config{
+	m := Manager{
 		onlineConfig:   online,
 		Creator:        NewEngineConfig,
 		ConfigRegistry: &managerTestRegistry{triggers: []ConfigTrigger{trigger}},
@@ -650,7 +650,7 @@ func TestConfigManagerConfigTriggers(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m := Config{
+			m := Manager{
 				ConfigRegistry: tt.registry,
 			}
 
@@ -674,7 +674,7 @@ func TestConfigManagerConfigTriggers(t *testing.T) {
 // -----------------------------------------------------------------------------
 
 func TestConfigManagerDump(t *testing.T) {
-	m := Config{}
+	m := Manager{}
 
 	conf := newManagerTestConfig(t, "config")
 	st := conf.LoadString("name: kumo\n", identity.YamlType)
@@ -695,7 +695,7 @@ func TestConfigManagerDump(t *testing.T) {
 }
 
 func TestConfigManagerDumpType(t *testing.T) {
-	m := Config{}
+	m := Manager{}
 
 	conf := newManagerTestConfig(t, "config")
 	conf.SetString("name", "kumo")
@@ -715,7 +715,7 @@ func TestConfigManagerDumpType(t *testing.T) {
 }
 
 func TestConfigManagerDumpFile(t *testing.T) {
-	m := Config{}
+	m := Manager{}
 
 	conf := newManagerTestConfig(t, "config")
 	st := conf.LoadString("name: kumo\n", identity.YamlType)
@@ -737,7 +737,7 @@ func TestConfigManagerDumpFile(t *testing.T) {
 }
 
 func TestConfigManagerDumpFileType(t *testing.T) {
-	m := Config{}
+	m := Manager{}
 
 	conf := newManagerTestConfig(t, "config")
 	conf.SetString("name", "kumo")
@@ -761,7 +761,7 @@ func TestConfigManagerDumpFileType(t *testing.T) {
 }
 
 func TestConfigManagerDumpFileExact(t *testing.T) {
-	m := Config{}
+	m := Manager{}
 
 	conf := newManagerTestConfig(t, "config")
 	st := conf.LoadString("name: kumo\n", identity.YamlType)
@@ -782,7 +782,7 @@ func TestConfigManagerDumpFileExact(t *testing.T) {
 }
 
 func TestConfigManagerDumpFileExactType(t *testing.T) {
-	m := Config{}
+	m := Manager{}
 
 	conf := newManagerTestConfig(t, "config")
 	conf.SetString("name", "kumo")
@@ -802,7 +802,7 @@ func TestConfigManagerDumpFileExactType(t *testing.T) {
 }
 
 func TestConfigManagerDumpFileTypePreservesExactExtensionType(t *testing.T) {
-	m := Config{}
+	m := Manager{}
 
 	conf := newManagerTestConfig(t, "config")
 	conf.SetString("name", "kumo")
@@ -828,7 +828,7 @@ func TestConfigManagerDumpFileTypePreservesExactExtensionType(t *testing.T) {
 // -----------------------------------------------------------------------------
 
 func TestConfigManagerSaveConfigFileValidation(t *testing.T) {
-	m := Config{}
+	m := Manager{}
 
 	tests := []struct {
 		name string
@@ -856,7 +856,7 @@ func TestConfigManagerSaveConfigFileValidation(t *testing.T) {
 }
 
 func TestConfigManagerSaveConfigFile(t *testing.T) {
-	m := Config{}
+	m := Manager{}
 
 	conf := newManagerTestConfig(t, "config")
 	conf.SetString("name", "kumo")

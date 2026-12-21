@@ -1,6 +1,10 @@
 package kconfig
 
-import "reflect"
+import (
+	"reflect"
+
+	"github.com/kumo-go/status"
+)
 
 type configCloneVisit struct {
 	typ  reflect.Type
@@ -158,11 +162,19 @@ func cloneConfigReflectValue(value reflect.Value, visited map[configCloneVisit]r
 }
 
 // CloneEnvSettings copies environment variable settings from src.
-func (c *engineConfig) CloneEnvSettings(src ConfigCore) {
+func (c *engineConfig) CloneEnvSettings(src ConfigCore) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	source, ok := src.(*engineConfig)
 	if !ok || source == nil {
-		return
+		return status.OkStatus()
 	}
 
 	c.v.CloneEnvSettings(source.v)
+	return status.OkStatus()
 }
