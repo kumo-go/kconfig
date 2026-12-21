@@ -66,23 +66,28 @@ func (m *Config) loadConfigFile(
 		)
 	}
 
-	return m.loadIdentity(*id, path, observer, option)
+	return m.loadIdentity(*id, observer, option)
 }
 
 // loadIdentity performs the complete configuration loading process
 // using an already resolved Identity and the supplied Observer.
 func (m *Config) loadIdentity(
 	id identity.Identity,
-	sourceName string,
 	observer observe.Observer,
 	option observe.Option,
 ) (ConfigCore, status.Status) {
 	m.loadMu.Lock()
 	defer m.loadMu.Unlock()
 
-	if sourceName == "" {
-		return nil, status.InvalidArgumentErrorf(
-			"configuration source name is empty",
+	if m.bgName == "" {
+		return nil, status.FailedPreconditionErrorf(
+			"background configuration name is empty",
+		)
+	}
+
+	if m.onlineName == "" {
+		return nil, status.FailedPreconditionErrorf(
+			"online configuration name is empty",
 		)
 	}
 
@@ -115,14 +120,16 @@ func (m *Config) loadIdentity(
 		return nil, st
 	}
 
-	// Parse the initial configuration content using the format
-	// identified by the source Identity.
-	loadConf := m.Creator(sourceName)
+	// Create the observed configuration using the background name.
+	loadConf := m.Creator(m.bgName)
 	if loadConf == nil {
 		return nil, status.InternalErrorf(
 			"config creator returned nil",
 		)
 	}
+
+	// Copy environment variable settings from the background configuration.
+	loadConf.CloneEnvSettings(m.bgConfig)
 
 	if st := loadConf.LoadString(content, id.Type); !st.Ok() {
 		return nil, st
@@ -199,7 +206,6 @@ func (m *Config) LoadIdentity(id identity.Identity) (ConfigCore, status.Status) 
 
 	return m.loadIdentity(
 		id,
-		path,
 		observe.NewLocalFileObserver(),
 		observe.Option{},
 	)

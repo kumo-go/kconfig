@@ -37,29 +37,29 @@ func (m *Config) background() ConfigCore {
 	return m.bgConfig
 }
 
-// BindEnvBackground binds a background configuration key to environment
+// BindEnv binds a background configuration key to environment
 // variables.
-func (m *Config) BindEnvBackground(key string, envNames ...string) status.Status {
+func (m *Config) BindEnv(key string, envNames ...string) status.Status {
 	return m.background().BindEnv(key, envNames...)
 }
 
-// SetEnvPrefixBackground sets the environment variable prefix.
-func (m *Config) SetEnvPrefixBackground(prefix string) {
+// SetEnvPrefix sets the environment variable prefix.
+func (m *Config) SetEnvPrefix(prefix string) {
 	m.background().SetEnvPrefix(prefix)
 }
 
-// AutomaticEnvBackground enables automatic environment variable lookup.
-func (m *Config) AutomaticEnvBackground() {
+// AutomaticEnv enables automatic environment variable lookup.
+func (m *Config) AutomaticEnv() {
 	m.background().AutomaticEnv()
 }
 
-// SetEnvKeyReplacerBackground sets the environment key replacer.
-func (m *Config) SetEnvKeyReplacerBackground(replacer *strings.Replacer) {
+// SetEnvKeyReplacer sets the environment key replacer.
+func (m *Config) SetEnvKeyReplacer(replacer *strings.Replacer) {
 	m.background().SetEnvKeyReplacer(replacer)
 }
 
-// AllowEmptyEnvBackground controls whether empty environment variables
+// AllowEmptyEnv controls whether empty environment variables
 // are considered set.
-func (m *Config) AllowEmptyEnvBackground(allow bool) {
+func (m *Config) AllowEmptyEnv(allow bool) {
 	m.background().AllowEmptyEnv(allow)
 }

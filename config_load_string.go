@@ -36,7 +36,13 @@ func (m *Config) LoadStringBackground(
 		)
 	}
 
-	background := m.Creator("background")
+	if m.bgName == "" {
+		return status.FailedPreconditionErrorf(
+			"background configuration name is empty",
+		)
+	}
+
+	background := m.Creator(m.bgName)
 	if background == nil {
 		return status.InternalErrorf(
 			"config creator returned nil",
@@ -48,4 +54,99 @@ func (m *Config) LoadStringBackground(
 	}
 
 	return m.SetBackground(background)
+}
+
+// LoadString loads configuration data from a string.
+func (m *Config) LoadString(
+	content string,
+	configType identity.ConfigType,
+) (ConfigCore, status.Status) {
+	if m == nil {
+		return nil, status.InvalidArgumentErrorf("config manager is nil")
+	}
+
+	m.loadMu.Lock()
+	defer m.loadMu.Unlock()
+
+	if m.Creator == nil {
+		return nil, status.FailedPreconditionErrorf(
+			"config creator is not initialized",
+		)
+	}
+
+	if m.bgName == "" {
+		return nil, status.FailedPreconditionErrorf(
+			"background configuration name is empty",
+		)
+	}
+
+	if m.onlineName == "" {
+		return nil, status.FailedPreconditionErrorf(
+			"online configuration name is empty",
+		)
+	}
+
+	loadConf := m.Creator(m.bgName)
+	if loadConf == nil {
+		return nil, status.InternalErrorf(
+			"config creator returned nil",
+		)
+	}
+
+	// Copy environment variable settings from the background configuration.
+	loadConf.CloneEnvSettings(m.bgConfig)
+
+	if st := loadConf.LoadString(content, configType); !st.Ok() {
+		return nil, st
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var (
+		result ConfigCore
+		st     status.Status
+	)
+
+	if m.onlineConfig == nil {
+		result, st = m.OnLoad(loadConf)
+	} else {
+		result, st = m.OnChange(loadConf)
+	}
+
+	if !st.Ok() {
+		return nil, st
+	}
+
+	if result == nil {
+		return nil, status.InternalErrorf(
+			"configuration processing returned nil",
+		)
+	}
+
+	returnConfig, st := cloneConfig(result)
+	if !st.Ok() {
+		return nil, st
+	}
+
+	m.observedConfig = loadConf
+	m.onlineConfig = result
+
+	return returnConfig, status.OkStatus()
+}
+
+// LoadStringAutoDetect loads configuration data from a string
+// and automatically detects the configuration format.
+func (m *Config) LoadStringAutoDetect(
+	content string,
+) (ConfigCore, status.Status) {
+	return m.LoadString(content, identity.AutoDetectType)
+}
+
+// LoadStringBackgroundAutoDetect loads background configuration data
+// from a string and automatically detects the configuration format.
+func (m *Config) LoadStringBackgroundAutoDetect(
+	content string,
+) (ConfigCore, status.Status) {
+	return m.LoadStringBackground(content, identity.AutoDetectType)
 }
