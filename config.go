@@ -63,10 +63,27 @@ type Manager struct {
 	loadMu sync.Mutex
 
 	// observeMu protects observer lifecycle operations.
+	// Lock order: loadMu -> observeMu -> mu.
 	observeMu sync.Mutex
 	observer  observe.Observer
 	observing bool
+
+	// phase is idle, receiving, or loading. It is guarded by loadMu.
+	phase loadPhase
+
+	// applied is the resolved configuration from the last successful publish.
+	// Guarded by mu. A later load uses it to detect environment changes
+	// when the configuration text is unchanged.
+	applied map[string]any
 }
+
+type loadPhase int
+
+const (
+	loadPhaseIdle loadPhase = iota
+	loadPhaseReceiving
+	loadPhaseLoading
+)
 
 // NewManager creates a configuration manager with the specified configuration names.
 func NewManager(bgName, onlineName string) *Manager {
@@ -140,56 +157,48 @@ func (m *Manager) StopObserve() status.Status {
 // Therefore, this method must not call ApplyStandard.
 func (m *Manager) ReceiveItem(item observe.Item) status.Status {
 	m.loadMu.Lock()
-	defer m.loadMu.Unlock()
+	defer func() {
+		m.phase = loadPhaseIdle
+		m.loadMu.Unlock()
+	}()
+
+	if m.phase != loadPhaseIdle {
+		return status.AbortedErrorf(
+			"configuration update was superseded",
+		)
+	}
+
+	m.phase = loadPhaseReceiving
+
+	m.observeMu.Lock()
+	defer m.observeMu.Unlock()
+
+	if m.observer == nil || m.observer.Standard() != item.Standard {
+		return status.AbortedErrorf(
+			"configuration standard has changed",
+		)
+	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if m.Creator == nil {
-		return status.FailedPreconditionErrorf(
-			"config creator is not initialized",
-		)
-	}
-
-	loadConf := m.Creator("observed")
-	if loadConf == nil {
-		return status.InternalErrorf(
-			"config creator returned nil",
-		)
-	}
-
-	configType := identity.AutoDetectType
-	if m.observedConfig != nil {
-		configType = m.observedConfig.Type()
-	}
-
-	if st := loadConf.LoadString(item.NewConfig, configType); !st.Ok() {
-		return st
-	}
-
-	var (
-		result ConfigCore
-		st     status.Status
+	loadConf, result, st := m.processLoaded(
+		"observed",
+		item.NewConfig,
+		identity.AutoDetectType,
+		true,
 	)
-
-	if m.onlineConfig == nil {
-		result, st = m.OnLoad(loadConf)
-	} else {
-		result, st = m.OnChange(loadConf)
-	}
-
 	if !st.Ok() {
 		return st
 	}
 
-	if result == nil {
-		return status.InternalErrorf(
-			"configuration processing returned nil",
+	if m.observer.Standard() != item.Standard {
+		return status.AbortedErrorf(
+			"configuration standard has changed",
 		)
 	}
 
 	m.publish(loadConf, result)
-
 	return status.OkStatus()
 }
 
@@ -200,6 +209,84 @@ func (m *Manager) publish(loadConf, result ConfigCore) {
 	if m.bgConfig != nil {
 		m.bgConfig.Immutable()
 	}
+
+	if settings, st := loadConf.AllSettings(); st.Ok() {
+		m.applied = cloneSettings(settings)
+	}
+}
+
+// processLoaded parses content and runs triggers.
+//
+// mu must be held. useObservedType selects the type already published
+// when configType is auto-detect.
+func (m *Manager) processLoaded(
+	name string,
+	content string,
+	configType identity.ConfigType,
+	useObservedType bool,
+) (ConfigCore, ConfigCore, status.Status) {
+	loadConf, st := m.parseLoaded(name, content, configType, useObservedType)
+	if !st.Ok() {
+		return nil, nil, st
+	}
+
+	var result ConfigCore
+
+	if m.onlineConfig == nil {
+		result, st = m.OnLoad(loadConf)
+	} else {
+		result, st = m.OnChange(loadConf)
+	}
+
+	if !st.Ok() {
+		return nil, nil, st
+	}
+
+	if result == nil {
+		return nil, nil, status.InternalErrorf(
+			"configuration processing returned nil",
+		)
+	}
+
+	return loadConf, result, status.OkStatus()
+}
+
+// parseLoaded parses content into a new configuration and copies the
+// background environment settings. It does not run triggers.
+//
+// mu must be held.
+func (m *Manager) parseLoaded(
+	name string,
+	content string,
+	configType identity.ConfigType,
+	useObservedType bool,
+) (ConfigCore, status.Status) {
+	if m.Creator == nil {
+		return nil, status.FailedPreconditionErrorf(
+			"config creator is not initialized",
+		)
+	}
+
+	loadConf := m.Creator(name)
+	if loadConf == nil {
+		return nil, status.InternalErrorf(
+			"config creator returned nil",
+		)
+	}
+
+	if m.bgConfig != nil {
+		loadConf.CloneEnvSettings(m.bgConfig)
+	}
+
+	if useObservedType && configType == identity.AutoDetectType && m.observedConfig != nil {
+		configType = m.observedConfig.Type()
+	}
+
+	if st := loadConf.LoadString(content, configType); !st.Ok() {
+		return nil, st
+	}
+
+	return loadConf, status.OkStatus()
 }
 
 // OnLoad processes the initial configuration.

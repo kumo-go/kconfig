@@ -1,6 +1,8 @@
 package kconfig
 
 import (
+	"reflect"
+
 	"github.com/kumo-go/kconfig/identity"
 	"github.com/kumo-go/kconfig/observe"
 	"github.com/kumo-go/status"
@@ -69,9 +71,6 @@ func (m *Manager) loadIdentity(
 		return status.InvalidArgumentErrorf("config manager is nil")
 	}
 
-	m.loadMu.Lock()
-	defer m.loadMu.Unlock()
-
 	if m.bgName == "" {
 		return status.FailedPreconditionErrorf(
 			"background configuration name is empty",
@@ -88,80 +87,8 @@ func (m *Manager) loadIdentity(
 		return status.InvalidArgumentErrorf("observer is nil")
 	}
 
-	if m.Creator == nil {
-		return status.FailedPreconditionErrorf(
-			"config creator is not initialized",
-		)
-	}
-
-	m.observeMu.Lock()
-	defer m.observeMu.Unlock()
-
-	if m.observer != nil {
-		return status.FailedPreconditionErrorf(
-			"observer has already been set",
-		)
-	}
-
-	// Pass the resolved Identity to the Observer.
 	option.Identity = id
-
-	content, st := observer.Bootstrap(option)
-	if !st.Ok() {
-		return st
-	}
-
-	// Create the observed configuration using the background name.
-	loadConf := m.Creator(m.bgName)
-	if loadConf == nil {
-		return status.InternalErrorf(
-			"config creator returned nil",
-		)
-	}
-
-	// Copy environment variable settings from the background configuration.
-	loadConf.CloneEnvSettings(m.bgConfig)
-
-	if st := loadConf.LoadString(content, id.Type); !st.Ok() {
-		return st
-	}
-
-	// Apply the existing trigger processing.
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	var result ConfigCore
-
-	if m.onlineConfig == nil {
-		result, st = m.OnLoad(loadConf)
-	} else {
-		result, st = m.OnChange(loadConf)
-	}
-
-	if !st.Ok() {
-		return st
-	}
-
-	if result == nil {
-		return status.InternalErrorf(
-			"configuration processing returned nil",
-		)
-	}
-
-	// Commit the initial configuration to the Observer.
-	st = observer.ApplyStandard(observe.Item{
-		Standard:  observer.Standard(),
-		NewConfig: content,
-	})
-	if !st.Ok() {
-		return st
-	}
-
-	// Publish the successfully initialized configuration and Observer.
-	m.publish(loadConf, result)
-	m.observer = observer
-
-	return status.OkStatus()
+	return m.commitObserver(observer, option, id.Type, false)
 }
 
 // LoadLocalFile loads configuration from a local file.
@@ -231,9 +158,6 @@ func (m *Manager) LoadString(
 		return status.InvalidArgumentErrorf("config manager is nil")
 	}
 
-	m.loadMu.Lock()
-	defer m.loadMu.Unlock()
-
 	if m.Creator == nil {
 		return status.FailedPreconditionErrorf(
 			"config creator is not initialized",
@@ -252,47 +176,152 @@ func (m *Manager) LoadString(
 		)
 	}
 
-	loadConf := m.Creator(m.bgName)
-	if loadConf == nil {
-		return status.InternalErrorf(
-			"config creator returned nil",
-		)
-	}
-
-	// Copy environment variable settings from the background configuration.
-	loadConf.CloneEnvSettings(m.bgConfig)
-
-	if st := loadConf.LoadString(content, configType); !st.Ok() {
-		return st
-	}
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	var (
-		result ConfigCore
-		st     status.Status
+	return m.commitObserver(
+		observe.NewNoopObserver(content),
+		observe.Option{},
+		configType,
+		false,
 	)
+}
 
-	if m.onlineConfig == nil {
-		result, st = m.OnLoad(loadConf)
-	} else {
-		result, st = m.OnChange(loadConf)
-	}
-
+// commitObserver bootstraps observer and publishes it with the parsed
+// configuration. An unchanged text and resolved environment returns
+// without replacing the current observer or running triggers.
+//
+// useObservedType is set for updates whose format comes from the
+// configuration already published.
+func (m *Manager) commitObserver(
+	observer observe.Observer,
+	option observe.Option,
+	configType identity.ConfigType,
+	useObservedType bool,
+) status.Status {
+	content, st := observer.Bootstrap(option)
 	if !st.Ok() {
 		return st
 	}
 
-	if result == nil {
-		return status.InternalErrorf(
-			"configuration processing returned nil",
-		)
+	replaced, st := m.commitLoaded(observer, content, configType, useObservedType)
+	if !st.Ok() || replaced == nil {
+		return st
 	}
 
-	m.publish(loadConf, result)
+	// Stop outside loadMu. A running ReceiveItem holds loadMu, and Stop
+	// waits for the watch loop that delivers into ReceiveItem.
+	return replaced.Stop()
+}
 
-	return status.OkStatus()
+func (m *Manager) commitLoaded(
+	observer observe.Observer,
+	content string,
+	configType identity.ConfigType,
+	useObservedType bool,
+) (observe.Observer, status.Status) {
+	// loadMu is held by ReceiveItem until that update leaves the receiving
+	// phase, so taking it waits out an in-flight update before this load
+	// enters the loading phase.
+	m.loadMu.Lock()
+	defer func() {
+		m.phase = loadPhaseIdle
+		m.loadMu.Unlock()
+	}()
+
+	m.phase = loadPhaseLoading
+
+	m.mu.Lock()
+	unchanged := m.unchangedInput(content, configType, useObservedType)
+	m.mu.Unlock()
+
+	if unchanged {
+		return nil, status.OkStatus()
+	}
+
+	m.mu.Lock()
+	loadConf, result, st := m.processLoaded(m.bgName, content, configType, useObservedType)
+	m.mu.Unlock()
+	if !st.Ok() {
+		return nil, st
+	}
+
+	if st := observer.ApplyStandard(observe.Item{
+		Standard:  observer.Standard(),
+		NewConfig: content,
+	}); !st.Ok() {
+		return nil, st
+	}
+
+	m.observeMu.Lock()
+	m.mu.Lock()
+	previous := m.observer
+	m.observer = observer
+	m.observing = false
+	m.publish(loadConf, result)
+	m.mu.Unlock()
+	m.observeMu.Unlock()
+
+	if previous == observer {
+		return nil, status.OkStatus()
+	}
+
+	return previous, status.OkStatus()
+}
+
+// unchangedInput reports whether content and the environment overlay
+// still match the last published configuration.
+//
+// mu must be held.
+func (m *Manager) unchangedInput(
+	content string,
+	configType identity.ConfigType,
+	useObservedType bool,
+) bool {
+	if m.observer == nil || m.applied == nil || m.observer.Standard() != content {
+		return false
+	}
+
+	loadConf, st := m.parseLoaded(m.bgName, content, configType, useObservedType)
+	if !st.Ok() {
+		return false
+	}
+
+	settings, st := loadConf.AllSettings()
+	if !st.Ok() {
+		return false
+	}
+
+	return settingsEqual(settings, m.applied)
+}
+
+func cloneSettings(src map[string]any) map[string]any {
+	if src == nil {
+		return nil
+	}
+
+	dst := make(map[string]any, len(src))
+	for key, value := range src {
+		dst[key] = cloneSetting(value)
+	}
+
+	return dst
+}
+
+func cloneSetting(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		return cloneSettings(typed)
+	case []any:
+		copied := make([]any, len(typed))
+		for i := range typed {
+			copied[i] = cloneSetting(typed[i])
+		}
+		return copied
+	default:
+		return value
+	}
+}
+
+func settingsEqual(left, right map[string]any) bool {
+	return reflect.DeepEqual(left, right)
 }
 
 // LoadStringAutoDetect loads configuration data from a string
