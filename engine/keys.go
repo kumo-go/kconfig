@@ -6,8 +6,9 @@
 package engine
 
 import (
-	"github.com/spf13/cast"
 	"strings"
+
+	"github.com/spf13/cast"
 )
 
 // AllKeys returns all keys holding a value, regardless of where they are set.
@@ -117,4 +118,17 @@ func (v *Engine) getSettings(keys []string) map[string]any {
 		deepestMap[lastKey] = value
 	}
 	return m
+}
+
+// AllSettingsWithoutEnv returns all settings without environment overrides.
+func (v *Engine) AllSettingsWithoutEnv() map[string]any {
+	cloned := v.Clone()
+	if cloned == nil {
+		return map[string]any{}
+	}
+
+	cloned.env = make(map[string][]string)
+	cloned.automaticEnvApplied = false
+
+	return cloned.AllSettings()
 }

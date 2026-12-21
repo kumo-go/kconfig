@@ -1,3 +1,17 @@
+// Copyright (C) 2026 Kumo inc. and its affiliates. All Rights Reserved.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//  http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
 package main
 
 import (
@@ -78,35 +92,42 @@ func main() {
 		panic(err)
 	}
 
-	conf := kconfig.NewEngineConfig("nested")
+	// Create the configuration manager.
+	conf := kconfig.NewConfig("background", "nested")
+
+	// Preload environment variable bindings into Background.
+	conf.BindEnvOrDie("app.name", "APP_NAME")
+
+	conf.BindEnvOrDie("app.http_server.host", "APP_HTTP_HOST")
+	conf.BindEnvOrDie("app.http_server.port", "APP_HTTP_PORT")
+	conf.BindEnvOrDie("app.http_server.tls.enabled", "APP_HTTP_TLS_ENABLED")
+
+	conf.BindEnvOrDie("app.database.host", "APP_DATABASE_HOST")
+	conf.BindEnvOrDie("app.database.port", "APP_DATABASE_PORT")
+	conf.BindEnvOrDie("app.database.credentials.username", "APP_DATABASE_USERNAME")
+	conf.BindEnvOrDie("app.database.credentials.password", "APP_DATABASE_PASSWORD")
+	conf.BindEnvOrDie("app.database.pool.max_open", "APP_DATABASE_POOL_MAX_OPEN")
+
+	conf.BindEnvOrDie("app.redis.host", "APP_REDIS_HOST")
+	conf.BindEnvOrDie("app.redis.port", "APP_REDIS_PORT")
+	conf.BindEnvOrDie("app.redis.password", "APP_REDIS_PASSWORD")
+
+	conf.BindEnvOrDie("app.logger.level", "APP_LOGGER_LEVEL")
+	conf.BindEnvOrDie("app.logger.output.path", "APP_LOGGER_OUTPUT_PATH")
+
+	// LoadString inherits the environment settings from Background.
 	if st := conf.LoadString(string(content), identity.YamlType); !st.Ok() {
 		panic(st)
 	}
 
-	bindEnv(conf, "app.name", "APP_NAME")
-
-	bindEnv(conf, "app.http_server.host", "APP_HTTP_HOST")
-	bindEnv(conf, "app.http_server.port", "APP_HTTP_PORT")
-	bindEnv(conf, "app.http_server.tls.enabled", "APP_HTTP_TLS_ENABLED")
-
-	bindEnv(conf, "app.database.host", "APP_DATABASE_HOST")
-	bindEnv(conf, "app.database.port", "APP_DATABASE_PORT")
-	bindEnv(conf, "app.database.credentials.username", "APP_DATABASE_USERNAME")
-	bindEnv(conf, "app.database.credentials.password", "APP_DATABASE_PASSWORD")
-	bindEnv(conf, "app.database.pool.max_open", "APP_DATABASE_POOL_MAX_OPEN")
-
-	bindEnv(conf, "app.redis.host", "APP_REDIS_HOST")
-	bindEnv(conf, "app.redis.port", "APP_REDIS_PORT")
-	bindEnv(conf, "app.redis.password", "APP_REDIS_PASSWORD")
-
-	bindEnv(conf, "app.logger.level", "APP_LOGGER_LEVEL")
-	bindEnv(conf, "app.logger.output.path", "APP_LOGGER_OUTPUT_PATH")
-
-	helper := &kconfig.ConfigHelper{
-		ConfigCore: conf,
+	// Read the resulting online configuration.
+	online := conf.Online()
+	if online == nil {
+		panic("online configuration is not initialized")
 	}
 
-	resolved, st := helper.Resolve("app")
+	// Resolve environment values while preserving configuration value types.
+	resolved, st := online.Resolve("app")
 	if !st.Ok() {
 		panic(st)
 	}
@@ -117,12 +138,6 @@ func main() {
 	}
 
 	printConfig(app)
-}
-
-func bindEnv(conf kconfig.ConfigCore, key, envName string) {
-	if st := conf.BindEnv(key, envName); !st.Ok() {
-		panic(st)
-	}
 }
 
 func printConfig(app ApplicationConfig) {

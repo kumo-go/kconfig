@@ -6,11 +6,24 @@ import (
 	"github.com/kumo-go/status"
 )
 
-func newTestConfigHelper(t *testing.T) *ConfigHelper {
+type helperFixture struct {
+	core   ConfigCore
+	view   *ConfigView
+	writer *ConfigWriter
+}
+
+func newTestConfigHelper(t *testing.T) *helperFixture {
 	t.Helper()
 
-	return &ConfigHelper{
-		ConfigCore: NewEngineConfig("test"),
+	core := NewEngineConfig("test")
+	if core == nil {
+		t.Fatal("NewEngineConfig returned nil")
+	}
+
+	return &helperFixture{
+		core:   core,
+		view:   core.View(),
+		writer: core.Writer(),
 	}
 }
 
@@ -40,10 +53,10 @@ func requireAlreadyExists(t *testing.T, st status.Status) {
 func TestConfigHelperClone(t *testing.T) {
 	helper := newTestConfigHelper(t)
 
-	helper.ConfigCore.SetString("name", "original")
-	helper.ConfigCore.SetInt("port", 8080)
+	helper.core.SetString("name", "original")
+	helper.core.SetInt("port", 8080)
 
-	cloned := helper.Clone()
+	cloned := helper.core.Clone()
 	if cloned == nil {
 		t.Fatal("Clone returned nil")
 	}
@@ -57,14 +70,14 @@ func TestConfigHelperClone(t *testing.T) {
 	// Modifying the clone must not affect the original.
 	cloned.SetString("name", "cloned")
 
-	value, st = helper.ConfigCore.GetString("name")
+	value, st = helper.core.GetString("name")
 	requireOK(t, st)
 	if value != "original" {
 		t.Fatalf("original config was modified: %q", value)
 	}
 
 	// Modifying the original must not affect the clone.
-	helper.ConfigCore.SetInt("port", 9090)
+	helper.core.SetInt("port", 9090)
 
 	port, st := cloned.GetInt("port")
 	requireOK(t, st)
@@ -87,50 +100,50 @@ func TestConfigHelperSetIfNotExists(t *testing.T) {
 		{
 			name: "raw",
 			set: func() status.Status {
-				return helper.SetRawIfNotExists("raw", "value")
+				return helper.writer.SetRawIfNotExists("raw", "value")
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetRaw("raw")
+				return helper.core.GetRaw("raw")
 			},
 			value: "value",
 		},
 		{
 			name: "bool",
 			set: func() status.Status {
-				return helper.SetBoolIfNotExists("bool", true)
+				return helper.writer.SetBoolIfNotExists("bool", true)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetBool("bool")
+				return helper.core.GetBool("bool")
 			},
 			value: true,
 		},
 		{
 			name: "int",
 			set: func() status.Status {
-				return helper.SetIntIfNotExists("int", 123)
+				return helper.writer.SetIntIfNotExists("int", 123)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetInt("int")
+				return helper.core.GetInt("int")
 			},
 			value: 123,
 		},
 		{
 			name: "float",
 			set: func() status.Status {
-				return helper.SetFloatIfNotExists("float", 1.25)
+				return helper.writer.SetFloatIfNotExists("float", 1.25)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetFloat("float")
+				return helper.core.GetFloat("float")
 			},
 			value: 1.25,
 		},
 		{
 			name: "string",
 			set: func() status.Status {
-				return helper.SetStringIfNotExists("string", "hello")
+				return helper.writer.SetStringIfNotExists("string", "hello")
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetString("string")
+				return helper.core.GetString("string")
 			},
 			value: "hello",
 		},
@@ -168,13 +181,13 @@ func TestConfigHelperSetIfExists(t *testing.T) {
 			name: "raw",
 			key:  "raw",
 			init: func() {
-				helper.ConfigCore.SetRaw("raw", "old")
+				helper.core.SetRaw("raw", "old")
 			},
 			set: func() status.Status {
-				return helper.SetRawIfExists("raw", "new")
+				return helper.writer.SetRawIfExists("raw", "new")
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetRaw("raw")
+				return helper.core.GetRaw("raw")
 			},
 			value: "new",
 		},
@@ -182,13 +195,13 @@ func TestConfigHelperSetIfExists(t *testing.T) {
 			name: "bool",
 			key:  "bool",
 			init: func() {
-				helper.ConfigCore.SetBool("bool", false)
+				helper.core.SetBool("bool", false)
 			},
 			set: func() status.Status {
-				return helper.SetBoolIfExists("bool", true)
+				return helper.writer.SetBoolIfExists("bool", true)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetBool("bool")
+				return helper.core.GetBool("bool")
 			},
 			value: true,
 		},
@@ -196,13 +209,13 @@ func TestConfigHelperSetIfExists(t *testing.T) {
 			name: "int",
 			key:  "int",
 			init: func() {
-				helper.ConfigCore.SetInt("int", 1)
+				helper.core.SetInt("int", 1)
 			},
 			set: func() status.Status {
-				return helper.SetIntIfExists("int", 2)
+				return helper.writer.SetIntIfExists("int", 2)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetInt("int")
+				return helper.core.GetInt("int")
 			},
 			value: 2,
 		},
@@ -210,13 +223,13 @@ func TestConfigHelperSetIfExists(t *testing.T) {
 			name: "float",
 			key:  "float",
 			init: func() {
-				helper.ConfigCore.SetFloat("float", 1)
+				helper.core.SetFloat("float", 1)
 			},
 			set: func() status.Status {
-				return helper.SetFloatIfExists("float", 2.5)
+				return helper.writer.SetFloatIfExists("float", 2.5)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetFloat("float")
+				return helper.core.GetFloat("float")
 			},
 			value: 2.5,
 		},
@@ -224,13 +237,13 @@ func TestConfigHelperSetIfExists(t *testing.T) {
 			name: "string",
 			key:  "string",
 			init: func() {
-				helper.ConfigCore.SetString("string", "old")
+				helper.core.SetString("string", "old")
 			},
 			set: func() status.Status {
-				return helper.SetStringIfExists("string", "new")
+				return helper.writer.SetStringIfExists("string", "new")
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetString("string")
+				return helper.core.GetString("string")
 			},
 			value: "new",
 		},
@@ -260,31 +273,31 @@ func TestConfigHelperSetIfExistsNotFound(t *testing.T) {
 		{
 			name: "raw",
 			set: func() status.Status {
-				return helper.SetRawIfExists("missing", "value")
+				return helper.writer.SetRawIfExists("missing", "value")
 			},
 		},
 		{
 			name: "bool",
 			set: func() status.Status {
-				return helper.SetBoolIfExists("missing", true)
+				return helper.writer.SetBoolIfExists("missing", true)
 			},
 		},
 		{
 			name: "int",
 			set: func() status.Status {
-				return helper.SetIntIfExists("missing", 1)
+				return helper.writer.SetIntIfExists("missing", 1)
 			},
 		},
 		{
 			name: "float",
 			set: func() status.Status {
-				return helper.SetFloatIfExists("missing", 1)
+				return helper.writer.SetFloatIfExists("missing", 1)
 			},
 		},
 		{
 			name: "string",
 			set: func() status.Status {
-				return helper.SetStringIfExists("missing", "value")
+				return helper.writer.SetStringIfExists("missing", "value")
 			},
 		},
 	}
@@ -292,7 +305,7 @@ func TestConfigHelperSetIfExistsNotFound(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			requireNotFound(t, tt.set())
-			if helper.ConfigCore.Exists("missing") {
+			if helper.core.Exists("missing") {
 				t.Fatal("missing key was unexpectedly created")
 			}
 		})
@@ -304,27 +317,27 @@ func TestConfigHelperSetIfExistsNotFound(t *testing.T) {
 func TestConfigHelperGetOrDefault(t *testing.T) {
 	helper := newTestConfigHelper(t)
 
-	helper.ConfigCore.SetRaw("raw", "value")
-	helper.ConfigCore.SetBool("bool", true)
-	helper.ConfigCore.SetInt("int", 10)
-	helper.ConfigCore.SetFloat("float", 1.5)
-	helper.ConfigCore.SetString("string", "hello")
+	helper.core.SetRaw("raw", "value")
+	helper.core.SetBool("bool", true)
+	helper.core.SetInt("int", 10)
+	helper.core.SetFloat("float", 1.5)
+	helper.core.SetString("string", "hello")
 
 	tests := []struct {
 		name string
 		got  any
 		want any
 	}{
-		{"raw", helper.GetRawOrDefault("raw", "default"), "value"},
-		{"bool", helper.GetBoolOrDefault("bool", false), true},
-		{"int", helper.GetIntOrDefault("int", 0), 10},
-		{"float", helper.GetFloatOrDefault("float", 0), 1.5},
-		{"string", helper.GetStringOrDefault("string", "default"), "hello"},
-		{"raw default", helper.GetRawOrDefault("missing", "default"), "default"},
-		{"bool default", helper.GetBoolOrDefault("missing", true), true},
-		{"int default", helper.GetIntOrDefault("missing", 99), 99},
-		{"float default", helper.GetFloatOrDefault("missing", 9.9), 9.9},
-		{"string default", helper.GetStringOrDefault("missing", "default"), "default"},
+		{"raw", helper.view.GetRawOrDefault("raw", "default"), "value"},
+		{"bool", helper.view.GetBoolOrDefault("bool", false), true},
+		{"int", helper.view.GetIntOrDefault("int", 0), 10},
+		{"float", helper.view.GetFloatOrDefault("float", 0), 1.5},
+		{"string", helper.view.GetStringOrDefault("string", "default"), "hello"},
+		{"raw default", helper.view.GetRawOrDefault("missing", "default"), "default"},
+		{"bool default", helper.view.GetBoolOrDefault("missing", true), true},
+		{"int default", helper.view.GetIntOrDefault("missing", 99), 99},
+		{"float default", helper.view.GetFloatOrDefault("missing", 9.9), 9.9},
+		{"string default", helper.view.GetStringOrDefault("missing", "default"), "default"},
 	}
 
 	for _, tt := range tests {
@@ -341,25 +354,25 @@ func TestConfigHelperGetOrDefault(t *testing.T) {
 func TestConfigHelperGetOrDie(t *testing.T) {
 	helper := newTestConfigHelper(t)
 
-	helper.ConfigCore.SetRaw("raw", "value")
-	helper.ConfigCore.SetBool("bool", true)
-	helper.ConfigCore.SetInt("int", 10)
-	helper.ConfigCore.SetFloat("float", 1.5)
-	helper.ConfigCore.SetString("string", "hello")
+	helper.core.SetRaw("raw", "value")
+	helper.core.SetBool("bool", true)
+	helper.core.SetInt("int", 10)
+	helper.core.SetFloat("float", 1.5)
+	helper.core.SetString("string", "hello")
 
-	if got := helper.GetRawOrDie("raw"); got != "value" {
+	if got := helper.view.GetRawOrDie("raw"); got != "value" {
 		t.Fatalf("unexpected raw value: %v", got)
 	}
-	if got := helper.GetBoolOrDie("bool"); !got {
+	if got := helper.view.GetBoolOrDie("bool"); !got {
 		t.Fatal("unexpected bool value")
 	}
-	if got := helper.GetIntOrDie("int"); got != 10 {
+	if got := helper.view.GetIntOrDie("int"); got != 10 {
 		t.Fatalf("unexpected int value: %d", got)
 	}
-	if got := helper.GetFloatOrDie("float"); got != 1.5 {
+	if got := helper.view.GetFloatOrDie("float"); got != 1.5 {
 		t.Fatalf("unexpected float value: %v", got)
 	}
-	if got := helper.GetStringOrDie("string"); got != "hello" {
+	if got := helper.view.GetStringOrDie("string"); got != "hello" {
 		t.Fatalf("unexpected string value: %s", got)
 	}
 }
@@ -371,11 +384,11 @@ func TestConfigHelperGetOrDiePanics(t *testing.T) {
 		name string
 		call func()
 	}{
-		{"raw", func() { helper.GetRawOrDie("missing") }},
-		{"bool", func() { helper.GetBoolOrDie("missing") }},
-		{"int", func() { helper.GetIntOrDie("missing") }},
-		{"float", func() { helper.GetFloatOrDie("missing") }},
-		{"string", func() { helper.GetStringOrDie("missing") }},
+		{"raw", func() { helper.view.GetRawOrDie("missing") }},
+		{"bool", func() { helper.view.GetBoolOrDie("missing") }},
+		{"int", func() { helper.view.GetIntOrDie("missing") }},
+		{"float", func() { helper.view.GetFloatOrDie("missing") }},
+		{"string", func() { helper.view.GetStringOrDie("missing") }},
 	}
 
 	for _, tt := range tests {
@@ -395,11 +408,11 @@ func TestConfigHelperGetOrDiePanics(t *testing.T) {
 func TestConfigHelperGetAndSet(t *testing.T) {
 	helper := newTestConfigHelper(t)
 
-	helper.ConfigCore.SetRaw("raw", "old")
-	helper.ConfigCore.SetBool("bool", false)
-	helper.ConfigCore.SetInt("int", 10)
-	helper.ConfigCore.SetFloat("float", 1.5)
-	helper.ConfigCore.SetString("string", "old")
+	helper.core.SetRaw("raw", "old")
+	helper.core.SetBool("bool", false)
+	helper.core.SetInt("int", 10)
+	helper.core.SetFloat("float", 1.5)
+	helper.core.SetString("string", "old")
 
 	tests := []struct {
 		name string
@@ -411,10 +424,10 @@ func TestConfigHelperGetAndSet(t *testing.T) {
 		{
 			name: "raw",
 			call: func() (any, status.Status) {
-				return helper.GetAndSetRaw("raw", "new")
+				return helper.writer.GetAndSetRaw("raw", "new")
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetRaw("raw")
+				return helper.core.GetRaw("raw")
 			},
 			want: "old",
 			next: "new",
@@ -422,10 +435,10 @@ func TestConfigHelperGetAndSet(t *testing.T) {
 		{
 			name: "bool",
 			call: func() (any, status.Status) {
-				return helper.GetAndSetBool("bool", true)
+				return helper.writer.GetAndSetBool("bool", true)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetBool("bool")
+				return helper.core.GetBool("bool")
 			},
 			want: false,
 			next: true,
@@ -433,10 +446,10 @@ func TestConfigHelperGetAndSet(t *testing.T) {
 		{
 			name: "int",
 			call: func() (any, status.Status) {
-				return helper.GetAndSetInt("int", 20)
+				return helper.writer.GetAndSetInt("int", 20)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetInt("int")
+				return helper.core.GetInt("int")
 			},
 			want: 10,
 			next: 20,
@@ -444,10 +457,10 @@ func TestConfigHelperGetAndSet(t *testing.T) {
 		{
 			name: "float",
 			call: func() (any, status.Status) {
-				return helper.GetAndSetFloat("float", 2.5)
+				return helper.writer.GetAndSetFloat("float", 2.5)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetFloat("float")
+				return helper.core.GetFloat("float")
 			},
 			want: 1.5,
 			next: 2.5,
@@ -455,10 +468,10 @@ func TestConfigHelperGetAndSet(t *testing.T) {
 		{
 			name: "string",
 			call: func() (any, status.Status) {
-				return helper.GetAndSetString("string", "new")
+				return helper.writer.GetAndSetString("string", "new")
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetString("string")
+				return helper.core.GetString("string")
 			},
 			want: "old",
 			next: "new",
@@ -495,50 +508,50 @@ func TestConfigHelperGetAndSetMissing(t *testing.T) {
 		{
 			name: "raw",
 			call: func() (any, status.Status) {
-				return helper.GetAndSetRaw("raw", "value")
+				return helper.writer.GetAndSetRaw("raw", "value")
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetRaw("raw")
+				return helper.core.GetRaw("raw")
 			},
 			want: "value",
 		},
 		{
 			name: "bool",
 			call: func() (any, status.Status) {
-				return helper.GetAndSetBool("bool", true)
+				return helper.writer.GetAndSetBool("bool", true)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetBool("bool")
+				return helper.core.GetBool("bool")
 			},
 			want: true,
 		},
 		{
 			name: "int",
 			call: func() (any, status.Status) {
-				return helper.GetAndSetInt("int", 10)
+				return helper.writer.GetAndSetInt("int", 10)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetInt("int")
+				return helper.core.GetInt("int")
 			},
 			want: 10,
 		},
 		{
 			name: "float",
 			call: func() (any, status.Status) {
-				return helper.GetAndSetFloat("float", 1.5)
+				return helper.writer.GetAndSetFloat("float", 1.5)
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetFloat("float")
+				return helper.core.GetFloat("float")
 			},
 			want: 1.5,
 		},
 		{
 			name: "string",
 			call: func() (any, status.Status) {
-				return helper.GetAndSetString("string", "value")
+				return helper.writer.GetAndSetString("string", "value")
 			},
 			read: func() (any, status.Status) {
-				return helper.ConfigCore.GetString("string")
+				return helper.core.GetString("string")
 			},
 			want: "value",
 		},

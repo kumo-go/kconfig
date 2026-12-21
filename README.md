@@ -1,19 +1,23 @@
-# kconfig
+<p align="center">
+  <img src="assets/kumo_logo.svg" alt="Kumo" width="156" height="56">
+</p>
 
-`kconfig` is a configuration management library for Go applications.
+# kconfig <img src="assets/favicon.png" alt="" width="28" height="28" valign="middle">
 
-It provides a unified API for loading, accessing, and managing application configuration. It supports structured configuration files, environment variable overrides, nested configuration, and type-safe value access.
+`kconfig` is a configuration library for Go applications.
+
+A configuration value lives on one `ConfigCore`. Callers read it through a `ConfigView` and change it through a `ConfigWriter`. The manager keeps a background configuration, publishes an online configuration, and hands out independent snapshots for reads.
 
 ## Features
 
-- **Configuration Loading**: Load application configuration from supported configuration sources.
-- **Environment Variable Binding**: Explicitly bind environment variables to configuration keys using `BindEnv`.
-- **Configuration Overrides**: Override configuration values through environment variables while retaining unspecified defaults.
-- **Nested Configuration**: Access and resolve deeply nested configuration structures.
-- **Type-Safe Access**: Read values through typed getters such as `GetString`, `GetInt`, and `GetBool`.
-- **Configuration Helpers**: Use `ConfigHelper` for default values, conditional updates, panic-on-error access, and recursive resolution.
-- **Unified Error Handling**: Use `status.Status` as the common error representation across configuration operations.
-- **Go Struct Decoding**: Resolve configuration values and decode them into application-specific Go structs.
+- **Load from a file**: Load YAML and other supported formats through `LoadLocalFile`.
+- **Background and online**: Bind environment variables on the background configuration, then publish the loaded result as the online configuration.
+- **Read and write split**: `ConfigView` exposes reads. `ConfigWriter` exposes writes, environment settings, and conditional updates.
+- **Snapshots**: `Background()`, `Online()`, and `Observed()` each return an independent `ConfigView`.
+- **Environment overrides**: Bind keys with `BindEnv` before load. Unbound keys keep their file values.
+- **Typed access**: `GetString`, `GetInt`, `GetBool`, and `GetFloat` return a value and a `status.Status`.
+- **Resolution**: `Resolve` walks a subtree and converts environment overrides back to the original value types.
+- **Struct decoding**: Decode a resolved value into an application struct.
 
 ## Installation
 
@@ -22,8 +26,6 @@ go get github.com/kumo-go/kconfig
 ```
 
 ## Quick Start
-
-Load a YAML configuration file and access its values:
 
 ```go
 package main
@@ -35,16 +37,32 @@ import (
 )
 
 func main() {
-	conf := kconfig.NewConfig()
+	conf := kconfig.NewConfig("background", "application")
 
-	st := conf.LoadLocalFile("config.yaml")
+	if st := conf.LoadLocalFile("config.yaml"); !st.Ok() {
+		panic(st)
+	}
+
+	online := conf.Online()
+
+	name, st := online.GetString("app.name")
 	if !st.Ok() {
 		panic(st)
 	}
 
-	fmt.Println("Application:", conf.GetString("app.name"))
-	fmt.Println("Port:", conf.GetInt("app.http.port"))
-	fmt.Println("Debug:", conf.GetBool("app.debug"))
+	port, st := online.GetInt("app.http.port")
+	if !st.Ok() {
+		panic(st)
+	}
+
+	debug, st := online.GetBool("app.debug")
+	if !st.Ok() {
+		panic(st)
+	}
+
+	fmt.Println("Application:", name)
+	fmt.Println("Port:", port)
+	fmt.Println("Debug:", debug)
 }
 ```
 
@@ -58,46 +76,48 @@ app:
     port: 8080
 ```
 
-## Configuration Loading
+`NewConfig` takes the background name and the online name. `LoadLocalFile` returns only a status. Read the published configuration from `Online()`.
 
-`kconfig` provides configuration loading through its configuration management API.
+## Read and Write
 
-A typical application configuration workflow consists of:
+`ConfigCore` is the stored configuration. It implements both reads and writes.
 
-1. Create a configuration instance.
-2. Load configuration from a source.
-3. Bind environment variables when overrides are required.
-4. Access configuration values through typed getters.
-5. Decode resolved values into application structs when needed.
+`ConfigView` forwards reads, including `Resolve`, `Get*OrDefault`, and `Get*OrDie`. It does not expose a writer. `Sub` and `Clone` return a new `ConfigCore`, so changes to the result stay on that copy.
 
-### Loading a Local File
+`ConfigWriter` forwards writes, `LoadString`, and environment settings. `View()` returns a read-only view of the same core. Conditional helpers such as `SetStringIfNotExists`, `SetStringIfExists`, and `GetAndSetString` live here.
+
+The manager uses that split:
+
+| Method | What it returns |
+|---|---|
+| `Background()` | Snapshot of the background configuration |
+| `Online()` | Snapshot of the published configuration |
+| `Observed()` | Snapshot of the last loaded input |
+| `BackgroundWriter()` | Writer for the background configuration, only before online is initialized |
+
+After a successful load, the background configuration is fixed. Further environment bindings through `BackgroundWriter` return `FailedPrecondition`.
+
+## Loading
+
+Bind environment variables first, then load the file. `LoadString` copies the background environment settings into the loaded configuration.
 
 ```go
-conf := kconfig.NewConfig()
+conf := kconfig.NewConfig("background", "application")
 
-st := conf.LoadLocalFile("config.yaml")
-if !st.Ok() {
+conf.BindEnvOrDie("app.http.port", "APP_HTTP_PORT")
+conf.BindEnvOrDie("app.database.host", "APP_DATABASE_HOST")
+conf.BindEnvOrDie("app.database.password", "APP_DATABASE_PASSWORD")
+
+if st := conf.LoadLocalFile("config.yaml"); !st.Ok() {
 	panic(st)
 }
+
+online := conf.Online()
 ```
 
-The local file loader uses the default local-file observer.
+`BindEnv` binds a key to one or more environment variable names and returns a status. `BindEnvOrDie` panics when that status is not OK.
 
-## Environment Variables
-
-Environment variables can be explicitly bound to configuration keys using `BindEnv`.
-
-This allows applications to keep their default configuration in YAML while providing deployment-specific overrides through environment variables.
-
-Example:
-
-```go
-conf.BindEnv("app.http.port", "APP_HTTP_PORT")
-conf.BindEnv("app.database.host", "APP_DATABASE_HOST")
-conf.BindEnv("app.database.password", "APP_DATABASE_PASSWORD")
-```
-
-Given the following YAML:
+Given this file:
 
 ```yaml
 app:
@@ -108,7 +128,7 @@ app:
     password: default-password
 ```
 
-Run the application with environment overrides:
+run with overrides:
 
 ```bash
 APP_HTTP_PORT=9090 \
@@ -117,62 +137,55 @@ APP_DATABASE_PASSWORD=production-secret \
 go run .
 ```
 
-The explicitly bound environment variables override their corresponding configuration values. Other values retain their YAML defaults.
+Bound variables replace the matching values. Every other key keeps the value from the file.
 
-## Configuration Access
+## Reading Values
 
-The configuration API provides typed getters for accessing configuration values.
+Read through a `ConfigView`. Getters return the value and a status. A missing key or a type mismatch is a non-OK status.
 
-Common accessors include:
-
-| Method | Return type |
+| Method | Returns |
 |---|---|
-| `GetRaw(key)` | `any` |
-| `GetBool(key)` | `bool` |
-| `GetInt(key)` | `int` |
-| `GetFloat(key)` | `float64` |
-| `GetString(key)` | `string` |
+| `GetRaw(key)` | `any`, status |
+| `GetBool(key)` | `bool`, status |
+| `GetInt(key)` | `int`, status |
+| `GetFloat(key)` | `float64`, status |
+| `GetString(key)` | `string`, status |
 | `Exists(key)` | `bool` |
 | `ContainPrefix(prefix)` | `bool` |
-| `Sub(key)` | `Config` |
-
-Example:
+| `Sub(key)` | `ConfigCore` copy of the subtree |
+| `Clone()` | `ConfigCore` copy |
+| `Resolve(key)` | resolved value, status |
 
 ```go
-name := conf.GetString("app.name")
-port := conf.GetInt("app.http.port")
-debug := conf.GetBool("app.debug")
+online := conf.Online()
 
-if conf.Exists("app.database") {
-	db := conf.Sub("app.database")
+name, st := online.GetString("app.name")
+if !st.Ok() {
+	panic(st)
+}
+
+port := online.GetIntOrDefault("app.http.port", 8080)
+
+if online.Exists("app.database") {
+	db := online.Sub("app.database")
 	_ = db
 }
 ```
 
-Typed getters provide a convenient way to access configuration values without manually asserting their types.
+`Get*OrDefault` returns the fallback when the read status is not OK. `Get*OrDie` panics with that status.
 
-## ConfigHelper
+## Resolve and Decode
 
-`ConfigHelper` provides additional configuration operations on top of the core configuration API.
-
-It is intended for application-level configuration handling without requiring changes to the underlying `ConfigCore` interface.
-
-### Recursive Configuration Resolution
-
-`Resolve` recursively resolves a configuration key and returns its configuration value as a Go value.
+`Resolve` walks the value at a key. Environment overrides are converted to the type of the original configuration value.
 
 ```go
-helper := &kconfig.ConfigHelper{
-	ConfigCore: conf,
-}
-
-resolved, st := helper.Resolve("app")
+resolved, st := conf.Online().Resolve("app")
 if !st.Ok() {
 	panic(st)
 }
 ```
 
-The returned value can be decoded into a Go struct:
+Decode the result into a struct:
 
 ```go
 type HTTPConfig struct {
@@ -185,66 +198,60 @@ type AppConfig struct {
 }
 
 var app AppConfig
-
 if err := mapstructure.Decode(resolved, &app); err != nil {
 	panic(err)
 }
 ```
 
-`Resolve` supports recursive resolution of nested map configuration values. Environment variable overrides are applied to the corresponding leaves, with supported values converted according to their original configuration types.
+`ResolveAll` resolves every setting, including environment overrides. `ResolveAllWithoutEnv` resolves the file values only.
 
-### Other Helper Operations
+## Writing Values
 
-`ConfigHelper` also provides helper operations for common configuration tasks, including default values, conditional updates, and panic-on-error access.
-
-Refer to the package API documentation for the exact method signatures and behavior.
-
-## Error Handling
-
-Configuration operations use [`status.Status`](https://github.com/kumo-go/status) as their common error representation.
-
-Check the returned status with `Ok()`:
+Writes go through a `ConfigWriter`. Application code normally writes the background configuration before the first successful load:
 
 ```go
-st := conf.LoadLocalFile("config.yaml")
+writer, st := conf.BackgroundWriter()
 if !st.Ok() {
-	// Handle configuration loading failure.
+	panic(st)
+}
+
+writer.SetString("app.name", "kumo")
+if st := writer.SetIntIfNotExists("app.http.port", 8080); !st.Ok() {
 	panic(st)
 }
 ```
 
-This keeps configuration-related error handling consistent across the package.
+`Set*IfNotExists` returns `AlreadyExists` when the key is present. `Set*IfExists` returns `NotFound` when the key is absent and does not create it. `GetAndSet*` returns the previous value, then writes the new one. A missing key is written and the previous value is the zero value with an OK status.
+
+## Error Handling
+
+Operations report errors as [`status.Status`](https://github.com/kumo-go/status).
+
+```go
+st := conf.LoadLocalFile("config.yaml")
+if !st.Ok() {
+	panic(st)
+}
+```
 
 ## Examples
 
-The [`examples`](examples) directory contains runnable examples demonstrating how to use `kconfig` in real applications.
-
-### Available Examples
+Runnable programs live in [`examples`](examples).
 
 | Example | Description |
 |---|---|
-| [Environment Variables](examples/env) | Load YAML configuration, bind environment variables, and override individual values. |
-| [Nested Configuration](examples/nested) | Resolve deeply nested configuration, apply environment overrides, convert value types, and decode Go structs. |
+| [Environment Variables](examples/env) | Bind environment variables, load YAML, and read the online configuration. |
+| [Nested Configuration](examples/nested) | Resolve a nested tree, convert override types, and decode a Go struct. |
 
-### 1. Environment Variables
+### Environment Variables
 
-**Source:** [`examples/env`](examples/env)
+Source: [`examples/env`](examples/env)
 
-This example demonstrates how to:
-
-- Load application configuration from a YAML file.
-- Explicitly bind environment variables using `BindEnv`.
-- Override individual configuration values through environment variables.
-- Retain unspecified values from the original YAML configuration.
-- Decode configuration into Go structs.
-
-Run:
+The example binds keys on the manager, loads `examples/env/config.yaml`, and calls `Online().Resolve("app")`.
 
 ```bash
 go run ./examples/env
 ```
-
-Override configuration values:
 
 ```bash
 APP_HTTP_PORT=9090 \
@@ -255,26 +262,15 @@ APP_REDIS_PORT=6380 \
 go run ./examples/env
 ```
 
-### 2. Nested Configuration
+### Nested Configuration
 
-**Source:** [`examples/nested`](examples/nested)
+Source: [`examples/nested`](examples/nested)
 
-This example demonstrates:
-
-- Multi-level YAML configuration structures.
-- Environment variable binding at different nesting levels.
-- Recursive configuration resolution using `ConfigHelper.Resolve`.
-- Type conversion of supported environment variable overrides.
-- Decoding resolved configuration into nested Go structs.
-- Preserving YAML defaults when environment variables are not provided.
-
-Run:
+The example binds keys at several depths, resolves `app`, and decodes the result into nested structs. `APP_HTTP_TLS_ENABLED=true` overrides `app.http_server.tls.enabled` and is converted to a Go `bool`.
 
 ```bash
 go run ./examples/nested
 ```
-
-Override values at different nesting levels:
 
 ```bash
 APP_NAME=kumo-production \
@@ -291,18 +287,7 @@ APP_LOGGER_OUTPUT_PATH=/data/logs/app.log \
 go run ./examples/nested
 ```
 
-For example, `APP_HTTP_TLS_ENABLED=true` overrides `app.http_server.tls.enabled`, and the resolved value is converted to a Go `bool`.
-
-### Running All Examples
-
-Run individual examples from the repository root:
-
-```bash
-go run ./examples/env
-go run ./examples/nested
-```
-
-The nested example also accepts a custom YAML configuration file path:
+A custom file path is accepted as the first argument:
 
 ```bash
 go run ./examples/nested ./path/to/config.yaml

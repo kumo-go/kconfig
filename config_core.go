@@ -24,8 +24,8 @@ import (
 	"github.com/kumo-go/status"
 )
 
-// ConfigViewCore provides read-only access to a configuration.
-type ConfigViewCore interface {
+// Config provides read and write access to a configuration.
+type ConfigCore interface {
 	// Name returns the name of the configuration.
 	Name() string
 
@@ -74,14 +74,18 @@ type ConfigViewCore interface {
 	// original, but subsequent changes to either configuration do not affect
 	// the other.
 	Clone() ConfigCore
-}
 
-// Config provides read and write access to a configuration.
-type ConfigCore interface {
-	ConfigViewCore
+	// AllSettings returns all configuration settings, resolving environment variable overrides.
+	AllSettings() (map[string]any, status.Status)
 
-	// View returns a read-only view of the configuration.
-	View() ConfigViewCore
+	// AllSettingsWithoutEnv returns all configuration settings without resolving environment variable overrides.
+	AllSettingsWithoutEnv() (map[string]any, status.Status)
+
+	// View returns a read-only view over the same underlying configuration.
+	View() *ConfigView
+
+	// Writer returns a write handle over the same underlying configuration.
+	Writer() *ConfigWriter
 
 	// LoadString loads configuration data from the supplied string
 	// using the specified configuration type.
@@ -118,343 +122,27 @@ type ConfigCore interface {
 
 	// AllowEmptyEnv controls whether empty environment variables are considered set.
 	AllowEmptyEnv(allow bool)
+
+	// CloneEnvSettings copies environment variable settings from src.
+	CloneEnvSettings(src ConfigCore)
 }
 
-// ConfigHelper provides convenience methods for Config implementations.
-//
-// Embed *ConfigHelper in a concrete Config implementation and initialize its
-// Config field with that implementation. The helper methods delegate reads
-// and writes to the embedded Config.
-type ConfigHelper struct {
-	ConfigCore
-}
-
-func (c *ConfigHelper) Clone() ConfigCore {
-	if c == nil || c.ConfigCore == nil {
-		return nil
-	}
-
-	cloned := c.ConfigCore.Clone()
-	if cloned == nil {
-		return nil
-	}
-
-	return &ConfigHelper{
-		ConfigCore: cloned,
-	}
-}
-
-// SetRawIfNotExists assigns value to key only when key does not already exist.
-// It returns AlreadyExists when key is present; otherwise it writes the value
-// and returns OK.
-func (c *ConfigHelper) SetRawIfNotExists(key string, value any) status.Status {
-	if c.ConfigCore.View().Exists(key) {
-		return status.AlreadyExistsErrorf("key '%s' already exists", key)
-	}
-
-	c.ConfigCore.SetRaw(key, value)
-	return status.OkStatus()
-}
-
-// SetBoolIfNotExists assigns value to key only when key does not already exist.
-// It returns AlreadyExists when key is present; otherwise it writes the value
-// and returns OK.
-func (c *ConfigHelper) SetBoolIfNotExists(key string, value bool) status.Status {
-	if c.ConfigCore.View().Exists(key) {
-		return status.AlreadyExistsErrorf("key '%s' already exists", key)
-	}
-
-	c.ConfigCore.SetBool(key, value)
-	return status.OkStatus()
-}
-
-// SetIntIfNotExists assigns value to key only when key does not already exist.
-// It returns AlreadyExists when key is present; otherwise it writes the value
-// and returns OK.
-func (c *ConfigHelper) SetIntIfNotExists(key string, value int) status.Status {
-	if c.ConfigCore.View().Exists(key) {
-		return status.AlreadyExistsErrorf("key '%s' already exists", key)
-	}
-
-	c.ConfigCore.SetInt(key, value)
-	return status.OkStatus()
-}
-
-// SetFloatIfNotExists assigns value to key only when key does not already exist.
-// It returns AlreadyExists when key is present; otherwise it writes the value
-// and returns OK.
-func (c *ConfigHelper) SetFloatIfNotExists(key string, value float64) status.Status {
-	if c.ConfigCore.View().Exists(key) {
-		return status.AlreadyExistsErrorf("key '%s' already exists", key)
-	}
-
-	c.ConfigCore.SetFloat(key, value)
-	return status.OkStatus()
-}
-
-// SetStringIfNotExists assigns value to key only when key does not already exist.
-// It returns AlreadyExists when key is present; otherwise it writes the value
-// and returns OK.
-func (c *ConfigHelper) SetStringIfNotExists(key string, value string) status.Status {
-	if c.ConfigCore.View().Exists(key) {
-		return status.AlreadyExistsErrorf("key '%s' already exists", key)
-	}
-
-	c.ConfigCore.SetString(key, value)
-	return status.OkStatus()
-}
-
-// SetRawIfExists assigns value to key only when key already exists.
-// It returns NotFound without writing when key is absent.
-func (c *ConfigHelper) SetRawIfExists(key string, value any) status.Status {
-	if !c.ConfigCore.View().Exists(key) {
-		return status.NotFoundErrorf("key '%s' does not exist", key)
-	}
-
-	c.ConfigCore.SetRaw(key, value)
-	return status.OkStatus()
-}
-
-// SetBoolIfExists assigns value to key only when key already exists.
-// It returns NotFound without writing when key is absent.
-func (c *ConfigHelper) SetBoolIfExists(key string, value bool) status.Status {
-	if !c.ConfigCore.View().Exists(key) {
-		return status.NotFoundErrorf("key '%s' does not exist", key)
-	}
-
-	c.ConfigCore.SetBool(key, value)
-	return status.OkStatus()
-}
-
-// SetIntIfExists assigns value to key only when key already exists.
-// It returns NotFound without writing when key is absent.
-func (c *ConfigHelper) SetIntIfExists(key string, value int) status.Status {
-	if !c.ConfigCore.View().Exists(key) {
-		return status.NotFoundErrorf("key '%s' does not exist", key)
-	}
-
-	c.ConfigCore.SetInt(key, value)
-	return status.OkStatus()
-}
-
-// SetFloatIfExists assigns value to key only when key already exists.
-// It returns NotFound without writing when key is absent.
-func (c *ConfigHelper) SetFloatIfExists(key string, value float64) status.Status {
-	if !c.ConfigCore.View().Exists(key) {
-		return status.NotFoundErrorf("key '%s' does not exist", key)
-	}
-
-	c.ConfigCore.SetFloat(key, value)
-	return status.OkStatus()
-}
-
-// SetStringIfExists assigns value to key only when key already exists.
-// It returns NotFound without writing when key is absent.
-func (c *ConfigHelper) SetStringIfExists(key string, value string) status.Status {
-	if !c.ConfigCore.View().Exists(key) {
-		return status.NotFoundErrorf("key '%s' does not exist", key)
-	}
-
-	c.ConfigCore.SetString(key, value)
-	return status.OkStatus()
-}
-
-// GetRawOrDefault returns the value associated with key, or defaultValue
-// when the read returns any non-OK status.
-func (c *ConfigHelper) GetRawOrDefault(key string, defaultValue any) any {
-	value, err := c.ConfigCore.GetRaw(key)
-	if !err.Ok() {
-		return defaultValue
-	}
-	return value
-}
-
-// GetBoolOrDefault returns the bool value associated with key, or defaultValue
-// when the read returns any non-OK status.
-func (c *ConfigHelper) GetBoolOrDefault(key string, defaultValue bool) bool {
-	value, err := c.ConfigCore.GetBool(key)
-	if !err.Ok() {
-		return defaultValue
-	}
-	return value
-}
-
-// GetIntOrDefault returns the int value associated with key, or defaultValue
-// when the read returns any non-OK status.
-func (c *ConfigHelper) GetIntOrDefault(key string, defaultValue int) int {
-	value, err := c.ConfigCore.GetInt(key)
-	if !err.Ok() {
-		return defaultValue
-	}
-	return value
-}
-
-// GetFloatOrDefault returns the float64 value associated with key, or defaultValue
-// when the read returns any non-OK status.
-func (c *ConfigHelper) GetFloatOrDefault(key string, defaultValue float64) float64 {
-	value, err := c.ConfigCore.GetFloat(key)
-	if !err.Ok() {
-		return defaultValue
-	}
-	return value
-}
-
-// GetStringOrDefault returns the string value associated with key, or defaultValue
-// when the read returns any non-OK status.
-func (c *ConfigHelper) GetStringOrDefault(key string, defaultValue string) string {
-	value, err := c.ConfigCore.GetString(key)
-	if !err.Ok() {
-		return defaultValue
-	}
-	return value
-}
-
-// GetRawOrDie returns the value associated with key.
-// It panics with the returned status if the value cannot be read.
-func (c *ConfigHelper) GetRawOrDie(key string) any {
-	value, err := c.ConfigCore.GetRaw(key)
-	if !err.Ok() {
-		panic(err)
-	}
-	return value
-}
-
-// GetBoolOrDie returns the bool value associated with key.
-// It panics with the returned status if the value cannot be read.
-func (c *ConfigHelper) GetBoolOrDie(key string) bool {
-	value, err := c.ConfigCore.GetBool(key)
-	if !err.Ok() {
-		panic(err)
-	}
-	return value
-}
-
-// GetIntOrDie returns the int value associated with key.
-// It panics with the returned status if the value cannot be read.
-func (c *ConfigHelper) GetIntOrDie(key string) int {
-	value, err := c.ConfigCore.GetInt(key)
-	if !err.Ok() {
-		panic(err)
-	}
-	return value
-}
-
-// GetFloatOrDie returns the float64 value associated with key.
-// It panics with the returned status if the value cannot be read.
-func (c *ConfigHelper) GetFloatOrDie(key string) float64 {
-	value, err := c.ConfigCore.GetFloat(key)
-	if !err.Ok() {
-		panic(err)
-	}
-	return value
-}
-
-// GetStringOrDie returns the string value associated with key.
-// It panics with the returned status if the value cannot be read.
-func (c *ConfigHelper) GetStringOrDie(key string) string {
-	value, err := c.ConfigCore.GetString(key)
-	if !err.Ok() {
-		panic(err)
-	}
-	return value
-}
-
-// GetAndSetRaw reads the current value associated with key and then assigns
-// value to key unconditionally. It returns the value read before the write.
-// If key does not exist, it writes value and returns nil with an OK status.
-// If the read fails for any reason other than NotFound, it does not write
-// value and returns the read error.
-func (c *ConfigHelper) GetAndSetRaw(key string, value any) (any, status.Status) {
-	old, err := c.ConfigCore.GetRaw(key)
-	if !err.Ok() && !err.IsNotFoundError() {
-		return nil, err
-	}
-
-	c.ConfigCore.SetRaw(key, value)
-	return old, status.OkStatus()
-}
-
-// GetAndSetBool reads the current bool value associated with key and then
-// assigns value to key unconditionally. It returns the value read before the
-// write. If key does not exist, it writes value and returns false with an OK
-// status. If the read fails for any reason other than NotFound, it does not
-// write value and returns the read error.
-func (c *ConfigHelper) GetAndSetBool(key string, value bool) (bool, status.Status) {
-	old, err := c.ConfigCore.GetBool(key)
-	if !err.Ok() && !err.IsNotFoundError() {
-		return false, err
-	}
-
-	c.ConfigCore.SetBool(key, value)
-	return old, status.OkStatus()
-}
-
-// GetAndSetInt reads the current int value associated with key and then
-// assigns value to key unconditionally. It returns the value read before the
-// write. If key does not exist, it writes value and returns 0 with an OK
-// status. If the read fails for any reason other than NotFound, it does not
-// write value and returns the read error.
-func (c *ConfigHelper) GetAndSetInt(key string, value int) (int, status.Status) {
-	old, err := c.ConfigCore.GetInt(key)
-	if !err.Ok() && !err.IsNotFoundError() {
-		return 0, err
-	}
-
-	c.ConfigCore.SetInt(key, value)
-	return old, status.OkStatus()
-}
-
-// GetAndSetFloat reads the current float64 value associated with key and then
-// assigns value to key unconditionally. It returns the value read before the
-// write. If key does not exist, it writes value and returns 0 with an OK
-// status. If the read fails for any reason other than NotFound, it does not
-// write value and returns the read error.
-func (c *ConfigHelper) GetAndSetFloat(key string, value float64) (float64, status.Status) {
-	old, err := c.ConfigCore.GetFloat(key)
-	if !err.Ok() && !err.IsNotFoundError() {
-		return 0, err
-	}
-
-	c.ConfigCore.SetFloat(key, value)
-	return old, status.OkStatus()
-}
-
-// GetAndSetString reads the current string value associated with key and then
-// assigns value to key unconditionally. It returns the value read before the
-// write. If key does not exist, it writes value and returns an empty string
-// with an OK status. If the read fails for any reason other than NotFound,
-// it does not write value and returns the read error.
-func (c *ConfigHelper) GetAndSetString(key string, value string) (string, status.Status) {
-	old, err := c.ConfigCore.GetString(key)
-	if !err.Ok() && !err.IsNotFoundError() {
-		return "", err
-	}
-
-	c.ConfigCore.SetString(key, value)
-	return old, status.OkStatus()
-}
-
-// Resolve recursively resolves the configuration value associated with key.
-// Environment variable values are converted to the types of their original
-// configuration values.
-func (c *ConfigHelper) Resolve(key string) (any, status.Status) {
-	value, st := c.ConfigCore.GetRaw(key)
-	if !st.Ok() {
-		return nil, st
-	}
-
-	return c.resolveValue(key, value)
-}
-
-func (c *ConfigHelper) resolveValue(key string, original any) (any, status.Status) {
+// resolveValue recursively resolves configuration values, converting
+// environment variable values to the types of their original
+// configuration values using the GetRaw semantics of c.
+func resolveValue(c *ConfigView, key string, original any) (any, status.Status) {
 	switch node := original.(type) {
 	case map[string]any:
 		resolved := make(map[string]any, len(node))
 
+		prefix := ""
+		if len(key) > 0 {
+			prefix = key + "."
+		}
 		for childKey, childValue := range node {
-			childPath := key + "." + childKey
+			childPath := prefix + childKey
 
-			value, st := c.resolveValue(childPath, childValue)
+			value, st := resolveValue(c, childPath, childValue)
 			if !st.Ok() {
 				return nil, st
 			}
@@ -478,7 +166,7 @@ func (c *ConfigHelper) resolveValue(key string, original any) (any, status.Statu
 
 			childPath := key + "." + stringKey
 
-			value, st := c.resolveValue(childPath, childValue)
+			value, st := resolveValue(c, childPath, childValue)
 			if !st.Ok() {
 				return nil, st
 			}
@@ -489,7 +177,7 @@ func (c *ConfigHelper) resolveValue(key string, original any) (any, status.Statu
 		return resolved, status.OkStatus()
 
 	default:
-		value, st := c.ConfigCore.GetRaw(key)
+		value, st := c.GetRaw(key)
 		if !st.Ok() {
 			return nil, st
 		}
