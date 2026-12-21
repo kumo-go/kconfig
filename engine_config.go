@@ -17,6 +17,7 @@ package kconfig
 import (
 	"encoding/json"
 	"strings"
+	"sync"
 
 	"github.com/kumo-go/kconfig/engine"
 	"github.com/kumo-go/kconfig/identity"
@@ -24,9 +25,11 @@ import (
 )
 
 type engineConfig struct {
+	mu         sync.Mutex
 	v          *engine.Engine
 	name       string
 	configType identity.ConfigType
+	immutable  bool
 }
 
 // NewEngineConfig creates an Engine-backed configuration.
@@ -153,11 +156,59 @@ func (c *engineConfig) Writer() *ConfigWriter {
 	return newConfigCoreWriter(c)
 }
 
+// Immutable marks this configuration so later writes fail.
+func (c *engineConfig) Immutable() {
+	if c == nil {
+		return
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.immutable = true
+}
+
+// CheckMutable reports whether this configuration accepts writes.
+// An immutable configuration panics when opt.ImmutablePanic is set.
+func (c *engineConfig) CheckMutable(opt ConfigOption) status.Status {
+	if c == nil {
+		return status.FailedPreconditionErrorf("configuration is not initialized")
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.rejectIfImmutable(opt)
+}
+
+func (c *engineConfig) rejectIfImmutable(opt ConfigOption) status.Status {
+	if !c.immutable {
+		return status.OkStatus()
+	}
+
+	st := status.FailedPreconditionErrorf(
+		"configuration %q is immutable",
+		c.name,
+	)
+	if opt.ImmutablePanic {
+		panic(st)
+	}
+
+	return st
+}
+
 // LoadString loads configuration from a string using the specified format.
 func (c *engineConfig) LoadString(
 	content string,
 	configType identity.ConfigType,
 ) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	if configType != identity.AutoDetectType {
 		if configType == identity.UnknownType {
 			return status.InvalidArgumentErrorf(
@@ -210,28 +261,68 @@ func (c *engineConfig) LoadString(
 }
 
 // SetRaw sets the value associated with key.
-func (c *engineConfig) SetRaw(key string, value any) {
+func (c *engineConfig) SetRaw(key string, value any) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	c.v.Set(key, value)
+	return status.OkStatus()
 }
 
 // SetBool sets a boolean value.
-func (c *engineConfig) SetBool(key string, value bool) {
+func (c *engineConfig) SetBool(key string, value bool) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	c.v.Set(key, value)
+	return status.OkStatus()
 }
 
 // SetInt sets an integer value.
-func (c *engineConfig) SetInt(key string, value int) {
+func (c *engineConfig) SetInt(key string, value int) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	c.v.Set(key, value)
+	return status.OkStatus()
 }
 
 // SetFloat sets a floating-point value.
-func (c *engineConfig) SetFloat(key string, value float64) {
+func (c *engineConfig) SetFloat(key string, value float64) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	c.v.Set(key, value)
+	return status.OkStatus()
 }
 
 // SetString sets a string value.
-func (c *engineConfig) SetString(key string, value string) {
+func (c *engineConfig) SetString(key string, value string) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	c.v.Set(key, value)
+	return status.OkStatus()
 }
 
 // containPrefix reports whether any configuration key has the given prefix.
@@ -252,28 +343,67 @@ func containPrefix(v *engine.Engine, prefix string) bool {
 
 // BindEnv binds a configuration key to one or more environment variables.
 func (c *engineConfig) BindEnv(key string, envNames ...string) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	return c.v.BindEnv(append([]string{key}, envNames...)...)
 }
 
 // SetEnvPrefix sets the prefix used when looking up environment variables.
-func (c *engineConfig) SetEnvPrefix(prefix string) {
+func (c *engineConfig) SetEnvPrefix(prefix string) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	c.v.SetEnvPrefix(prefix)
+	return status.OkStatus()
 }
 
 // AutomaticEnv enables automatic environment variable lookup.
-func (c *engineConfig) AutomaticEnv() {
+func (c *engineConfig) AutomaticEnv() status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	c.v.AutomaticEnv()
+	return status.OkStatus()
 }
 
 // SetEnvKeyReplacer sets the replacer used to transform configuration keys
 // into environment variable names.
-func (c *engineConfig) SetEnvKeyReplacer(replacer *strings.Replacer) {
+func (c *engineConfig) SetEnvKeyReplacer(replacer *strings.Replacer) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	c.v.SetEnvKeyReplacer(replacer)
+	return status.OkStatus()
 }
 
 // AllowEmptyEnv controls whether empty environment variables are considered set.
-func (c *engineConfig) AllowEmptyEnv(allow bool) {
+func (c *engineConfig) AllowEmptyEnv(allow bool) status.Status {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if st := c.rejectIfImmutable(GConfigOption); !st.Ok() {
+		return st
+	}
+
 	c.v.AllowEmptyEnv(allow)
+	return status.OkStatus()
 }
 
 func (c *engineConfig) settingsMap(resolveEnv bool) (map[string]any, status.Status) {

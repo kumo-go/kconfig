@@ -20,17 +20,17 @@ func writeFinderConfig(t *testing.T, dir, name, content string) string {
 	return path
 }
 
-func newFinderTestConfig(t *testing.T) *Config {
+func newFinderTestConfig(t *testing.T) *Manager {
 	t.Helper()
 
-	return &Config{
+	return &Manager{
 		bgName:     "background",
 		onlineName: "online",
 		Creator:    NewEngineConfig,
 	}
 }
 
-func requireFinderLoadSuccess(t *testing.T, m *Config, id identity.Identity, want string) {
+func requireFinderLoadSuccess(t *testing.T, m *Manager, id identity.Identity, want string) {
 	t.Helper()
 
 	st := m.LoadIdentity(id)

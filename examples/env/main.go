@@ -29,7 +29,7 @@ func main() {
 	}
 
 	// Create the configuration manager.
-	conf := kconfig.NewConfig("background", "application")
+	conf := kconfig.NewManager("background", "application")
 
 	// Preload environment variable bindings into Background.
 	conf.BindEnvOrDie("app.http_server.port", "APP_HTTP_PORT")

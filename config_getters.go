@@ -17,13 +17,12 @@ package kconfig
 
 import "github.com/kumo-go/status"
 
-// Background returns an independent read-only view of the background
-// configuration.
-func (m *Config) Background() *ConfigView {
+// Background returns a read-only view of the background configuration.
+func (m *Manager) Background() *ConfigView {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	return snapshotConfigView(m.bgConfig)
+	return viewOf(m.bgConfig)
 }
 
 // BackgroundWriter returns a write handle over the background
@@ -33,7 +32,7 @@ func (m *Config) Background() *ConfigView {
 // initialized. Once a configuration has been loaded, the background
 // configuration becomes immutable and this method returns a
 // FailedPrecondition status.
-func (m *Config) BackgroundWriter() (*ConfigWriter, status.Status) {
+func (m *Manager) BackgroundWriter() (*ConfigWriter, status.Status) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
@@ -52,32 +51,27 @@ func (m *Config) BackgroundWriter() (*ConfigWriter, status.Status) {
 	return newConfigCoreWriter(m.bgConfig), status.OkStatus()
 }
 
-// Online returns an independent read-only view of the online configuration.
-func (m *Config) Online() *ConfigView {
+// Online returns a read-only view of the online configuration.
+func (m *Manager) Online() *ConfigView {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	return snapshotConfigView(m.onlineConfig)
+	return viewOf(m.onlineConfig)
 }
 
-// Observed returns an independent read-only view of the observed configuration.
-func (m *Config) Observed() *ConfigView {
+// Observed returns a read-only view of the observed configuration.
+func (m *Manager) Observed() *ConfigView {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	return snapshotConfigView(m.observedConfig)
+	return viewOf(m.observedConfig)
 }
 
-// snapshotConfigView creates an independent read-only snapshot.
-func snapshotConfigView(c ConfigCore) *ConfigView {
+// viewOf wraps c in a read-only view of the same configuration.
+func viewOf(c ConfigCore) *ConfigView {
 	if c == nil {
 		return nil
 	}
 
-	clone := c.Clone()
-	if clone == nil {
-		return nil
-	}
-
-	return newConfigCoreView(clone)
+	return c.View()
 }

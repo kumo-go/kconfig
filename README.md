@@ -6,14 +6,14 @@
 
 `kconfig` is a configuration library for Go applications.
 
-A configuration value lives on one `ConfigCore`. Callers read it through a `ConfigView` and change it through a `ConfigWriter`. The manager keeps a background configuration, publishes an online configuration, and hands out independent snapshots for reads.
+A configuration value lives on one `ConfigCore`. Callers read it through a `ConfigView` and change it through a `ConfigWriter`. The manager keeps a background configuration and publishes an online configuration. A view is a read-only handle over that same configuration.
 
 ## Features
 
 - **Load from a file**: Load YAML and other supported formats through `LoadLocalFile`.
 - **Background and online**: Bind environment variables on the background configuration, then publish the loaded result as the online configuration.
 - **Read and write split**: `ConfigView` exposes reads. `ConfigWriter` exposes writes, environment settings, and conditional updates.
-- **Snapshots**: `Background()`, `Online()`, and `Observed()` each return an independent `ConfigView`.
+- **Read-only handles**: `Background()`, `Online()`, and `Observed()` each return a `ConfigView` over the current configuration.
 - **Environment overrides**: Bind keys with `BindEnv` before load. Unbound keys keep their file values.
 - **Typed access**: `GetString`, `GetInt`, `GetBool`, and `GetFloat` return a value and a `status.Status`.
 - **Resolution**: `Resolve` walks a subtree and converts environment overrides back to the original value types.
@@ -37,7 +37,7 @@ import (
 )
 
 func main() {
-	conf := kconfig.NewConfig("background", "application")
+	conf := kconfig.NewManager("background", "application")
 
 	if st := conf.LoadLocalFile("config.yaml"); !st.Ok() {
 		panic(st)
@@ -76,7 +76,7 @@ app:
     port: 8080
 ```
 
-`NewConfig` takes the background name and the online name. `LoadLocalFile` returns only a status. Read the published configuration from `Online()`.
+`NewManager` takes the background name and the online name. `LoadLocalFile` returns only a status. Read the published configuration from `Online()`.
 
 ## Read and Write
 
@@ -90,19 +90,17 @@ The manager uses that split:
 
 | Method | What it returns |
 |---|---|
-| `Background()` | Snapshot of the background configuration |
-| `Online()` | Snapshot of the published configuration |
-| `Observed()` | Snapshot of the last loaded input |
-| `BackgroundWriter()` | Writer for the background configuration, only before online is initialized |
-
-After a successful load, the background configuration is fixed. Further environment bindings through `BackgroundWriter` return `FailedPrecondition`.
+| `Background()` | Read-only view of the background configuration |
+| `Online()` | Read-only view of the published configuration |
+| `Observed()` | Read-only view of the last loaded input |
+| `BackgroundWriter()` | Writer for the background configuration |
 
 ## Loading
 
 Bind environment variables first, then load the file. `LoadString` copies the background environment settings into the loaded configuration.
 
 ```go
-conf := kconfig.NewConfig("background", "application")
+conf := kconfig.NewManager("background", "application")
 
 conf.BindEnvOrDie("app.http.port", "APP_HTTP_PORT")
 conf.BindEnvOrDie("app.database.host", "APP_DATABASE_HOST")
@@ -115,7 +113,7 @@ if st := conf.LoadLocalFile("config.yaml"); !st.Ok() {
 online := conf.Online()
 ```
 
-`BindEnv` binds a key to one or more environment variable names and returns a status. `BindEnvOrDie` panics when that status is not OK.
+`BindEnv` binds a key to one or more environment variable names and returns a status. `BindEnvOrDie` panics with that status when the bind fails.
 
 Given this file:
 
@@ -207,7 +205,7 @@ if err := mapstructure.Decode(resolved, &app); err != nil {
 
 ## Writing Values
 
-Writes go through a `ConfigWriter`. Application code normally writes the background configuration before the first successful load:
+Writes go through a `ConfigWriter`. Every write returns a `status.Status`, including `SetString`, `SetInt`, `LoadString`, `BindEnv`, and the environment setters.
 
 ```go
 writer, st := conf.BackgroundWriter()
@@ -215,13 +213,36 @@ if !st.Ok() {
 	panic(st)
 }
 
-writer.SetString("app.name", "kumo")
+if st := writer.SetString("app.name", "kumo"); !st.Ok() {
+	panic(st)
+}
 if st := writer.SetIntIfNotExists("app.http.port", 8080); !st.Ok() {
 	panic(st)
 }
 ```
 
 `Set*IfNotExists` returns `AlreadyExists` when the key is present. `Set*IfExists` returns `NotFound` when the key is absent and does not create it. `GetAndSet*` returns the previous value, then writes the new one. A missing key is written and the previous value is the zero value with an OK status.
+
+## Options
+
+Process-wide write behavior is `kconfig.GConfigOption`. Set it once at startup, before any write:
+
+```go
+func init() {
+	kconfig.GConfigOption = kconfig.ConfigOption{
+		ImmutablePanic: true,
+	}
+}
+```
+
+The default is `ImmutablePanic: true`.
+
+`ImmutablePanic` applies when a write reaches a configuration that has been marked immutable. The write does not change the configuration.
+
+- `true`: the write panics with the `FailedPrecondition` status.
+- `false`: the write returns that status to the caller.
+
+`Get*OrDie` and `BindEnvOrDie` panic for a different reason: the read or bind itself failed. They do not consult `GConfigOption`.
 
 ## Error Handling
 

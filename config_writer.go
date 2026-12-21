@@ -40,28 +40,28 @@ func (c *ConfigWriter) View() *ConfigView {
 // setters
 
 // SetRaw assigns value to key without type conversion.
-func (c *ConfigWriter) SetRaw(key string, value any) {
-	c.core.SetRaw(key, value)
+func (c *ConfigWriter) SetRaw(key string, value any) status.Status {
+	return c.core.SetRaw(key, value)
 }
 
 // SetBool assigns a bool value to key.
-func (c *ConfigWriter) SetBool(key string, value bool) {
-	c.core.SetBool(key, value)
+func (c *ConfigWriter) SetBool(key string, value bool) status.Status {
+	return c.core.SetBool(key, value)
 }
 
 // SetInt assigns an int value to key.
-func (c *ConfigWriter) SetInt(key string, value int) {
-	c.core.SetInt(key, value)
+func (c *ConfigWriter) SetInt(key string, value int) status.Status {
+	return c.core.SetInt(key, value)
 }
 
 // SetFloat assigns a float64 value to key.
-func (c *ConfigWriter) SetFloat(key string, value float64) {
-	c.core.SetFloat(key, value)
+func (c *ConfigWriter) SetFloat(key string, value float64) status.Status {
+	return c.core.SetFloat(key, value)
 }
 
 // SetString assigns a string value to key.
-func (c *ConfigWriter) SetString(key string, value string) {
-	c.core.SetString(key, value)
+func (c *ConfigWriter) SetString(key string, value string) status.Status {
+	return c.core.SetString(key, value)
 }
 
 // LoadString loads configuration data from the supplied string
@@ -80,31 +80,31 @@ func (c *ConfigWriter) BindEnv(key string, envNames ...string) status.Status {
 }
 
 // SetEnvPrefix sets the prefix used when looking up environment variables.
-func (c *ConfigWriter) SetEnvPrefix(prefix string) {
-	c.core.SetEnvPrefix(prefix)
+func (c *ConfigWriter) SetEnvPrefix(prefix string) status.Status {
+	return c.core.SetEnvPrefix(prefix)
 }
 
 // AutomaticEnv enables automatic environment variable lookup for
 // configuration keys.
-func (c *ConfigWriter) AutomaticEnv() {
-	c.core.AutomaticEnv()
+func (c *ConfigWriter) AutomaticEnv() status.Status {
+	return c.core.AutomaticEnv()
 }
 
 // SetEnvKeyReplacer sets the replacer used to transform configuration keys
 // into environment variable names.
-func (c *ConfigWriter) SetEnvKeyReplacer(replacer *strings.Replacer) {
-	c.core.SetEnvKeyReplacer(replacer)
+func (c *ConfigWriter) SetEnvKeyReplacer(replacer *strings.Replacer) status.Status {
+	return c.core.SetEnvKeyReplacer(replacer)
 }
 
 // AllowEmptyEnv controls whether empty environment variables are
 // considered set.
-func (c *ConfigWriter) AllowEmptyEnv(allow bool) {
-	c.core.AllowEmptyEnv(allow)
+func (c *ConfigWriter) AllowEmptyEnv(allow bool) status.Status {
+	return c.core.AllowEmptyEnv(allow)
 }
 
 // CloneEnvSettings copies environment variable settings from src.
-func (c *ConfigWriter) CloneEnvSettings(src ConfigCore) {
-	c.core.CloneEnvSettings(src)
+func (c *ConfigWriter) CloneEnvSettings(src ConfigCore) status.Status {
+	return c.core.CloneEnvSettings(src)
 }
 
 ///////////////////////////////////////////////////////////////////
@@ -118,8 +118,7 @@ func (c *ConfigWriter) SetRawIfNotExists(key string, value any) status.Status {
 		return status.AlreadyExistsErrorf("key '%s' already exists", key)
 	}
 
-	c.core.SetRaw(key, value)
-	return status.OkStatus()
+	return c.core.SetRaw(key, value)
 }
 
 // SetBoolIfNotExists assigns value to key only when key does not already exist.
@@ -130,8 +129,7 @@ func (c *ConfigWriter) SetBoolIfNotExists(key string, value bool) status.Status 
 		return status.AlreadyExistsErrorf("key '%s' already exists", key)
 	}
 
-	c.core.SetBool(key, value)
-	return status.OkStatus()
+	return c.core.SetBool(key, value)
 }
 
 // SetIntIfNotExists assigns value to key only when key does not already exist.
@@ -142,8 +140,7 @@ func (c *ConfigWriter) SetIntIfNotExists(key string, value int) status.Status {
 		return status.AlreadyExistsErrorf("key '%s' already exists", key)
 	}
 
-	c.core.SetInt(key, value)
-	return status.OkStatus()
+	return c.core.SetInt(key, value)
 }
 
 // SetFloatIfNotExists assigns value to key only when key does not already exist.
@@ -154,8 +151,7 @@ func (c *ConfigWriter) SetFloatIfNotExists(key string, value float64) status.Sta
 		return status.AlreadyExistsErrorf("key '%s' already exists", key)
 	}
 
-	c.core.SetFloat(key, value)
-	return status.OkStatus()
+	return c.core.SetFloat(key, value)
 }
 
 // SetStringIfNotExists assigns value to key only when key does not already exist.
@@ -166,8 +162,7 @@ func (c *ConfigWriter) SetStringIfNotExists(key string, value string) status.Sta
 		return status.AlreadyExistsErrorf("key '%s' already exists", key)
 	}
 
-	c.core.SetString(key, value)
-	return status.OkStatus()
+	return c.core.SetString(key, value)
 }
 
 ///////////////////////////////////////////////////////////////////
@@ -180,8 +175,7 @@ func (c *ConfigWriter) SetRawIfExists(key string, value any) status.Status {
 		return status.NotFoundErrorf("key '%s' does not exist", key)
 	}
 
-	c.core.SetRaw(key, value)
-	return status.OkStatus()
+	return c.core.SetRaw(key, value)
 }
 
 // SetBoolIfExists assigns value to key only when key already exists.
@@ -191,8 +185,7 @@ func (c *ConfigWriter) SetBoolIfExists(key string, value bool) status.Status {
 		return status.NotFoundErrorf("key '%s' does not exist", key)
 	}
 
-	c.core.SetBool(key, value)
-	return status.OkStatus()
+	return c.core.SetBool(key, value)
 }
 
 // SetIntIfExists assigns value to key only when key already exists.
@@ -202,8 +195,7 @@ func (c *ConfigWriter) SetIntIfExists(key string, value int) status.Status {
 		return status.NotFoundErrorf("key '%s' does not exist", key)
 	}
 
-	c.core.SetInt(key, value)
-	return status.OkStatus()
+	return c.core.SetInt(key, value)
 }
 
 // SetFloatIfExists assigns value to key only when key already exists.
@@ -213,8 +205,7 @@ func (c *ConfigWriter) SetFloatIfExists(key string, value float64) status.Status
 		return status.NotFoundErrorf("key '%s' does not exist", key)
 	}
 
-	c.core.SetFloat(key, value)
-	return status.OkStatus()
+	return c.core.SetFloat(key, value)
 }
 
 // SetStringIfExists assigns value to key only when key already exists.
@@ -224,8 +215,7 @@ func (c *ConfigWriter) SetStringIfExists(key string, value string) status.Status
 		return status.NotFoundErrorf("key '%s' does not exist", key)
 	}
 
-	c.core.SetString(key, value)
-	return status.OkStatus()
+	return c.core.SetString(key, value)
 }
 
 ///////////////////////////////////////////////////////////////////
@@ -242,7 +232,9 @@ func (c *ConfigWriter) GetAndSetRaw(key string, value any) (any, status.Status) 
 		return nil, st
 	}
 
-	c.core.SetRaw(key, value)
+	if st := c.core.SetRaw(key, value); !st.Ok() {
+		return nil, st
+	}
 	return old, status.OkStatus()
 }
 
@@ -257,7 +249,9 @@ func (c *ConfigWriter) GetAndSetBool(key string, value bool) (bool, status.Statu
 		return false, st
 	}
 
-	c.core.SetBool(key, value)
+	if st := c.core.SetBool(key, value); !st.Ok() {
+		return false, st
+	}
 	return old, status.OkStatus()
 }
 
@@ -272,7 +266,9 @@ func (c *ConfigWriter) GetAndSetInt(key string, value int) (int, status.Status) 
 		return 0, st
 	}
 
-	c.core.SetInt(key, value)
+	if st := c.core.SetInt(key, value); !st.Ok() {
+		return 0, st
+	}
 	return old, status.OkStatus()
 }
 
@@ -287,7 +283,9 @@ func (c *ConfigWriter) GetAndSetFloat(key string, value float64) (float64, statu
 		return 0, st
 	}
 
-	c.core.SetFloat(key, value)
+	if st := c.core.SetFloat(key, value); !st.Ok() {
+		return 0, st
+	}
 	return old, status.OkStatus()
 }
 
@@ -302,7 +300,9 @@ func (c *ConfigWriter) GetAndSetString(key string, value string) (string, status
 		return "", st
 	}
 
-	c.core.SetString(key, value)
+	if st := c.core.SetString(key, value); !st.Ok() {
+		return "", st
+	}
 	return old, status.OkStatus()
 }
 

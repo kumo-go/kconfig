@@ -22,7 +22,7 @@ import (
 )
 
 // Background returns the initialized background configuration.
-func (m *Config) background() ConfigCore {
+func (m *Manager) background() ConfigCore {
 	if m == nil {
 		panic("config manager is nil")
 	}
@@ -39,7 +39,7 @@ func (m *Config) background() ConfigCore {
 
 // BindEnv binds a background configuration key to environment
 // variables.
-func (m *Config) BindEnv(key string, envNames ...string) status.Status {
+func (m *Manager) BindEnv(key string, envNames ...string) status.Status {
 	writer, st := m.BackgroundWriter()
 	if !st.Ok() {
 		return st
@@ -49,51 +49,47 @@ func (m *Config) BindEnv(key string, envNames ...string) status.Status {
 }
 
 // SetEnvPrefix sets the environment variable prefix.
-func (m *Config) SetEnvPrefix(prefix string) status.Status {
+func (m *Manager) SetEnvPrefix(prefix string) status.Status {
 	writer, st := m.BackgroundWriter()
 	if !st.Ok() {
 		return st
 	}
 
-	writer.SetEnvPrefix(prefix)
-	return status.OkStatus()
+	return writer.SetEnvPrefix(prefix)
 }
 
 // AutomaticEnv enables automatic environment variable lookup.
-func (m *Config) AutomaticEnv() status.Status {
+func (m *Manager) AutomaticEnv() status.Status {
 	writer, st := m.BackgroundWriter()
 	if !st.Ok() {
 		return st
 	}
 
-	writer.AutomaticEnv()
-	return status.OkStatus()
+	return writer.AutomaticEnv()
 }
 
 // SetEnvKeyReplacer sets the environment key replacer.
-func (m *Config) SetEnvKeyReplacer(replacer *strings.Replacer) status.Status {
+func (m *Manager) SetEnvKeyReplacer(replacer *strings.Replacer) status.Status {
 	writer, st := m.BackgroundWriter()
 	if !st.Ok() {
 		return st
 	}
 
-	writer.SetEnvKeyReplacer(replacer)
-	return status.OkStatus()
+	return writer.SetEnvKeyReplacer(replacer)
 }
 
 // AllowEmptyEnv controls whether empty environment variables
 // are considered set.
-func (m *Config) AllowEmptyEnv(allow bool) status.Status {
+func (m *Manager) AllowEmptyEnv(allow bool) status.Status {
 	writer, st := m.BackgroundWriter()
 	if !st.Ok() {
 		return st
 	}
 
-	writer.AllowEmptyEnv(allow)
-	return status.OkStatus()
+	return writer.AllowEmptyEnv(allow)
 }
 
-func (m *Config) BindEnvOrDie(key, envName string) {
+func (m *Manager) BindEnvOrDie(key, envName string) {
 	if st := m.BindEnv(key, envName); !st.Ok() {
 		panic(st)
 	}

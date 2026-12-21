@@ -26,8 +26,8 @@ import (
 // parsed and applied its initial configuration using ApplyStandard.
 //
 // An observer can only be assigned once. Replacing it requires creating
-// a new Config after stopping the current manager.
-func (m *Config) SetObserver(observer observe.Observer) status.Status {
+// a new Manager after stopping the current manager.
+func (m *Manager) SetObserver(observer observe.Observer) status.Status {
 	if observer == nil {
 		return status.InvalidArgumentErrorf("observer is nil")
 	}

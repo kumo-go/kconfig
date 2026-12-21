@@ -24,7 +24,11 @@ import (
 	"github.com/kumo-go/status"
 )
 
-// Config provides read and write access to a configuration.
+type ConfigOption struct {
+	ImmutablePanic bool
+}
+
+// ConfigCore provides read and write access to a configuration.
 type ConfigCore interface {
 	// Name returns the name of the configuration.
 	Name() string
@@ -92,39 +96,46 @@ type ConfigCore interface {
 	LoadString(content string, configType identity.ConfigType) status.Status
 
 	// SetRaw assigns value to key without type conversion.
-	SetRaw(key string, a any)
+	SetRaw(key string, a any) status.Status
 
 	// SetBool assigns a bool value to key.
-	SetBool(key string, bool2 bool)
+	SetBool(key string, bool2 bool) status.Status
 
 	// SetInt assigns an int value to key.
-	SetInt(key string, v int)
+	SetInt(key string, v int) status.Status
 
 	// SetFloat assigns a float64 value to key.
-	SetFloat(key string, v float64)
+	SetFloat(key string, v float64) status.Status
 
 	// SetString assigns a string value to key.
-	SetString(key string, v string)
+	SetString(key string, v string) status.Status
 
 	// BindEnv binds a configuration key to one or more environment variables.
 	// The first matching environment variable is used.
 	BindEnv(key string, envNames ...string) status.Status
 
 	// SetEnvPrefix sets the prefix used when looking up environment variables.
-	SetEnvPrefix(prefix string)
+	SetEnvPrefix(prefix string) status.Status
 
 	// AutomaticEnv enables automatic environment variable lookup for configuration keys.
-	AutomaticEnv()
+	AutomaticEnv() status.Status
 
 	// SetEnvKeyReplacer sets the replacer used to transform configuration keys
 	// into environment variable names.
-	SetEnvKeyReplacer(replacer *strings.Replacer)
+	SetEnvKeyReplacer(replacer *strings.Replacer) status.Status
 
 	// AllowEmptyEnv controls whether empty environment variables are considered set.
-	AllowEmptyEnv(allow bool)
+	AllowEmptyEnv(allow bool) status.Status
 
 	// CloneEnvSettings copies environment variable settings from src.
-	CloneEnvSettings(src ConfigCore)
+	CloneEnvSettings(src ConfigCore) status.Status
+
+	// Immutable marks the configuration so later writes fail.
+	Immutable()
+
+	// CheckMutable reports whether the configuration still accepts writes.
+	// When the configuration is immutable and opt.ImmutablePanic is set, it panics.
+	CheckMutable(opt ConfigOption) status.Status
 }
 
 // resolveValue recursively resolves configuration values, converting

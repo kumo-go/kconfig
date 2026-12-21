@@ -53,7 +53,7 @@ func main() {
 	}
 
 	// Create the configuration manager.
-	conf := kconfig.NewConfig("background", "application")
+	conf := kconfig.NewManager("background", "application")
 
 	// Load YAML through kconfig.
 	if st := conf.LoadString(string(content), identity.YamlType); !st.Ok() {

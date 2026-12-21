@@ -33,7 +33,7 @@ func SaveConfigFile(path string, c *ConfigView) status.Status {
 //
 // The format is detected from the path extension. If the extension is not
 // registered, the configuration's original ConfigType is used.
-func (m *Config) SaveConfigFile(
+func (m *Manager) SaveConfigFile(
 	path string,
 	c *ConfigView,
 ) status.Status {
@@ -66,7 +66,7 @@ func (m *Config) SaveConfigFile(
 }
 
 // Dump exports the configuration using its original ConfigType.
-func (m *Config) Dump(c *ConfigView) (string, status.Status) {
+func (m *Manager) Dump(c *ConfigView) (string, status.Status) {
 	if c == nil {
 		return "", status.InvalidArgumentErrorf(
 			"configuration is nil",
@@ -77,7 +77,7 @@ func (m *Config) Dump(c *ConfigView) (string, status.Status) {
 }
 
 // DumpType exports the configuration using the specified ConfigType.
-func (m *Config) DumpType(
+func (m *Manager) DumpType(
 	c *ConfigView,
 	configType identity.ConfigType,
 ) (string, status.Status) {
@@ -95,7 +95,7 @@ func (m *Config) DumpType(
 // If the path extension does not match the configuration's ConfigType,
 // the extension is replaced with a registered extension for that exact
 // ConfigType.
-func (m *Config) DumpFile(
+func (m *Manager) DumpFile(
 	path string,
 	c *ConfigView,
 ) status.Status {
@@ -114,7 +114,7 @@ func (m *Config) DumpFile(
 // The file extension is automatically adjusted to an extension registered
 // for the exact ConfigType. Different ConfigTypes are not interchangeable,
 // even if they share the same ConfigRealType.
-func (m *Config) DumpFileType(
+func (m *Manager) DumpFileType(
 	path string,
 	c *ConfigView,
 	configType identity.ConfigType,
@@ -177,7 +177,7 @@ func (m *Config) DumpFileType(
 }
 
 // DumpFileExact exports the configuration without changing the supplied path.
-func (m *Config) DumpFileExact(
+func (m *Manager) DumpFileExact(
 	path string,
 	c *ConfigView,
 ) status.Status {
@@ -192,7 +192,7 @@ func (m *Config) DumpFileExact(
 
 // DumpFileExactType exports the configuration using the specified ConfigType
 // without changing the supplied path.
-func (m *Config) DumpFileExactType(
+func (m *Manager) DumpFileExactType(
 	path string,
 	c *ConfigView,
 	configType identity.ConfigType,
