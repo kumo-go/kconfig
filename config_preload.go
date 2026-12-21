@@ -63,3 +63,9 @@ func (m *Config) SetEnvKeyReplacer(replacer *strings.Replacer) {
 func (m *Config) AllowEmptyEnv(allow bool) {
 	m.background().AllowEmptyEnv(allow)
 }
+
+func (m *Config) BindEnvOrDie(key, envName string) {
+	if st := m.BindEnv(key, envName); !st.Ok() {
+		panic(st)
+	}
+}

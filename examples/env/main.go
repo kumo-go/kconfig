@@ -28,19 +28,36 @@ func main() {
 		panic(err)
 	}
 
-	conf := kconfig.NewEngineConfig("application")
+	// Create the configuration manager.
+	conf := kconfig.NewConfig("background", "application")
+
+	// Preload environment variable bindings into Background.
+	kconfig.BindEnvOrDie(conf, "app.http_server.port", "APP_HTTP_PORT")
+	kconfig.BindEnvOrDie(conf, "app.database.host", "APP_DATABASE_HOST")
+	kconfig.BindEnvOrDie(conf, "app.database.password", "APP_DATABASE_PASSWORD")
+	kconfig.BindEnvOrDie(conf, "app.redis.host", "APP_REDIS_HOST")
+	kconfig.BindEnvOrDie(conf, "app.redis.port", "APP_REDIS_PORT")
+
+	// LoadString inherits the environment settings from Background.
 	if st := conf.LoadString(string(content), identity.YamlType); !st.Ok() {
 		panic(st)
 	}
 
-	bindEnv(conf, "app.http_server.port", "APP_HTTP_PORT")
-	bindEnv(conf, "app.database.host", "APP_DATABASE_HOST")
-	bindEnv(conf, "app.database.password", "APP_DATABASE_PASSWORD")
-	bindEnv(conf, "app.redis.host", "APP_REDIS_HOST")
-	bindEnv(conf, "app.redis.port", "APP_REDIS_PORT")
+	// Read the resulting online configuration.
+	online := conf.Online()
+	if online == nil {
+		panic("online configuration is not initialized")
+	}
+
+	// ConfigHelper resolves environment values and preserves their
+	// original configuration value types.
+	onlineConfig := online.Clone()
+	if onlineConfig == nil {
+		panic("failed to clone online configuration")
+	}
 
 	helper := &kconfig.ConfigHelper{
-		ConfigCore: conf,
+		ConfigCore: onlineConfig,
 	}
 
 	resolved, st := helper.Resolve("app")
@@ -54,12 +71,6 @@ func main() {
 	}
 
 	printConfig(app)
-}
-
-func bindEnv(conf kconfig.ConfigCore, key, envName string) {
-	if st := conf.BindEnv(key, envName); !st.Ok() {
-		panic(st)
-	}
 }
 
 func printConfig(app ApplicationConfig) {

@@ -52,14 +52,22 @@ func main() {
 		panic(err)
 	}
 
+	// Create the configuration manager.
+	conf := kconfig.NewConfig("background", "application")
+
 	// Load YAML through kconfig.
-	conf := kconfig.NewEngineConfig("application")
 	if st := conf.LoadString(string(content), identity.YamlType); !st.Ok() {
 		panic(st)
 	}
 
+	// Read the resulting online configuration.
+	online := conf.Online()
+	if online == nil {
+		panic("online configuration is not initialized")
+	}
+
 	// Read the application configuration section.
-	raw, st := conf.GetRaw("app")
+	raw, st := online.GetRaw("app")
 	if !st.Ok() {
 		panic(st)
 	}
@@ -129,6 +137,7 @@ func printConfig(app ApplicationConfig) {
 	)
 
 	fmt.Printf("FileStorage:   %s\n", app.FileStorage.Root)
+
 	fmt.Printf("Logger:        %s (%s)\n",
 		app.Logger.Level,
 		app.Logger.Format,

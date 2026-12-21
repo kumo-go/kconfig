@@ -24,8 +24,8 @@ import (
 	"github.com/kumo-go/status"
 )
 
-// ConfigViewCore provides read-only access to a configuration.
-type ConfigViewCore interface {
+// Config provides read and write access to a configuration.
+type ConfigCore interface {
 	// Name returns the name of the configuration.
 	Name() string
 
@@ -74,11 +74,25 @@ type ConfigViewCore interface {
 	// original, but subsequent changes to either configuration do not affect
 	// the other.
 	Clone() ConfigCore
-}
 
-// Config provides read and write access to a configuration.
-type ConfigCore interface {
-	ConfigViewCore
+	// AllSettings returns all configuration settings, resolving environment variable overrides.
+	AllSettings() (map[string]any, status.Status)
+
+	// AllSettingsWithoutEnv returns all configuration settings without resolving environment variable overrides.
+	AllSettingsWithoutEnv() (map[string]any, status.Status)
+
+	// Resolve recursively resolves the value associated with key,
+	// converting environment variable values to the types of their
+	// original configuration values.
+	Resolve(key string) (any, status.Status)
+
+	// ResolveAll resolves all settings, including environment variable
+	// overrides.
+	ResolveAll() (any, status.Status)
+
+	// ResolveAllWithoutEnv resolves all settings without applying
+	// environment variable overrides.
+	ResolveAllWithoutEnv() (any, status.Status)
 
 	// View returns a read-only view of the configuration.
 	View() ConfigViewCore
@@ -121,30 +135,6 @@ type ConfigCore interface {
 
 	// CloneEnvSettings copies environment variable settings from src.
 	CloneEnvSettings(src ConfigCore)
-}
-
-// ConfigHelper provides convenience methods for Config implementations.
-//
-// Embed *ConfigHelper in a concrete Config implementation and initialize its
-// Config field with that implementation. The helper methods delegate reads
-// and writes to the embedded Config.
-type ConfigHelper struct {
-	ConfigCore
-}
-
-func (c *ConfigHelper) Clone() ConfigCore {
-	if c == nil || c.ConfigCore == nil {
-		return nil
-	}
-
-	cloned := c.ConfigCore.Clone()
-	if cloned == nil {
-		return nil
-	}
-
-	return &ConfigHelper{
-		ConfigCore: cloned,
-	}
 }
 
 // SetRawIfNotExists assigns value to key only when key does not already exist.
@@ -449,15 +439,48 @@ func (c *ConfigHelper) Resolve(key string) (any, status.Status) {
 	return c.resolveValue(key, value)
 }
 
+// ResolveAll resolves all settings, including environment variable
+// overrides.
+func (c *ConfigHelper) ResolveAll() (any, status.Status) {
+	value, st := c.ConfigCore.AllSettings()
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return c.resolveValue("", value)
+}
+
+// ResolveAllWithoutEnv resolves all settings without applying
+// environment variable overrides.
+func (c *ConfigHelper) ResolveAllWithoutEnv() (any, status.Status) {
+	value, st := c.ConfigCore.AllSettingsWithoutEnv()
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return c.resolveValue("", value)
+}
+
 func (c *ConfigHelper) resolveValue(key string, original any) (any, status.Status) {
+	return resolveValue(c.ConfigCore, key, original)
+}
+
+// resolveValue recursively resolves configuration values, converting
+// environment variable values to the types of their original
+// configuration values using the GetRaw semantics of c.
+func resolveValue(c ConfigViewCore, key string, original any) (any, status.Status) {
 	switch node := original.(type) {
 	case map[string]any:
 		resolved := make(map[string]any, len(node))
 
+		prefix := ""
+		if len(key) > 0 {
+			prefix = key + "."
+		}
 		for childKey, childValue := range node {
-			childPath := key + "." + childKey
+			childPath := prefix + childKey
 
-			value, st := c.resolveValue(childPath, childValue)
+			value, st := resolveValue(c, childPath, childValue)
 			if !st.Ok() {
 				return nil, st
 			}
@@ -481,7 +504,7 @@ func (c *ConfigHelper) resolveValue(key string, original any) (any, status.Statu
 
 			childPath := key + "." + stringKey
 
-			value, st := c.resolveValue(childPath, childValue)
+			value, st := resolveValue(c, childPath, childValue)
 			if !st.Ok() {
 				return nil, st
 			}
@@ -492,7 +515,7 @@ func (c *ConfigHelper) resolveValue(key string, original any) (any, status.Statu
 		return resolved, status.OkStatus()
 
 	default:
-		value, st := c.ConfigCore.GetRaw(key)
+		value, st := c.GetRaw(key)
 		if !st.Ok() {
 			return nil, st
 		}

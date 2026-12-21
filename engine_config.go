@@ -380,3 +380,132 @@ func (c *engineConfig) SetEnvKeyReplacer(replacer *strings.Replacer) {
 func (c *engineConfig) AllowEmptyEnv(allow bool) {
 	c.v.AllowEmptyEnv(allow)
 }
+
+func (c *engineConfig) settingsMap(resolveEnv bool) (map[string]any, status.Status) {
+	if c == nil || c.v == nil {
+		return nil, status.FailedPreconditionErrorf(
+			"configuration is not initialized",
+		)
+	}
+
+	var settings map[string]any
+	if resolveEnv {
+		settings = c.v.AllSettings()
+	} else {
+		settings = c.v.AllSettingsWithoutEnv()
+	}
+
+	return cloneConfigMap(settings), status.OkStatus()
+}
+
+// AllSettings returns all configuration settings, resolving environment
+// variable overrides.
+func (c *engineConfig) AllSettings() (map[string]any, status.Status) {
+	if c == nil || c.v == nil {
+		return nil, status.FailedPreconditionErrorf(
+			"configuration is not initialized",
+		)
+	}
+
+	return cloneConfigMap(c.v.AllSettings()), status.OkStatus()
+}
+
+// Resolve returns the resolved value associated with key.
+func (c *engineConfig) Resolve(key string) (any, status.Status) {
+	value, st := c.GetRaw(key)
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return resolveValue(c.View(), key, value)
+}
+
+// ResolveAll resolves all settings, including environment variable
+// overrides.
+func (c *engineConfig) ResolveAll() (any, status.Status) {
+	value, st := c.AllSettings()
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return resolveValue(c.View(), "", value)
+}
+
+// ResolveAllWithoutEnv resolves all settings without applying
+// environment variable overrides.
+func (c *engineConfig) ResolveAllWithoutEnv() (any, status.Status) {
+	value, st := c.AllSettingsWithoutEnv()
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return resolveValue(c.View(), "", value)
+}
+
+// AllSettingsWithoutEnv returns all configuration settings without
+// resolving environment variable overrides.
+func (c *engineConfig) AllSettingsWithoutEnv() (map[string]any, status.Status) {
+	if c == nil || c.v == nil {
+		return nil, status.FailedPreconditionErrorf(
+			"configuration is not initialized",
+		)
+	}
+
+	return cloneConfigMap(c.v.AllSettingsWithoutEnv()), status.OkStatus()
+}
+
+// AllSettings returns all configuration settings, resolving environment
+// variable overrides.
+func (c *engineConfigView) AllSettings() (map[string]any, status.Status) {
+	if c == nil || c.v == nil {
+		return nil, status.FailedPreconditionErrorf(
+			"configuration is not initialized",
+		)
+	}
+
+	return cloneConfigMap(c.v.AllSettings()), status.OkStatus()
+}
+
+// AllSettingsWithoutEnv returns all configuration settings without
+// resolving environment variable overrides.
+func (c *engineConfigView) AllSettingsWithoutEnv() (map[string]any, status.Status) {
+	if c == nil || c.v == nil {
+		return nil, status.FailedPreconditionErrorf(
+			"configuration is not initialized",
+		)
+	}
+
+	return cloneConfigMap(c.v.AllSettingsWithoutEnv()), status.OkStatus()
+}
+
+// Resolve returns the resolved value associated with key.
+func (c *engineConfigView) Resolve(key string) (any, status.Status) {
+	value, st := c.GetRaw(key)
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return resolveValue(c, key, value)
+}
+
+// ResolveAll resolves all settings, including environment variable
+// overrides.
+func (c *engineConfigView) ResolveAll() (any, status.Status) {
+	value, st := c.AllSettings()
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return resolveValue(c, "", value)
+}
+
+// ResolveAllWithoutEnv resolves all settings without applying
+// environment variable overrides.
+func (c *engineConfigView) ResolveAllWithoutEnv() (any, status.Status) {
+	value, st := c.AllSettingsWithoutEnv()
+	if !st.Ok() {
+		return nil, st
+	}
+
+	return resolveValue(c, "", value)
+}
