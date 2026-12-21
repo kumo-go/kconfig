@@ -1,18 +1,3 @@
-// Copyright (C) 2026 Kumo inc. and its affiliates. All Rights Reserved.
-//
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
-//
-//  http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
-//
-
 package kconfig
 
 import (
@@ -22,12 +7,12 @@ import (
 )
 
 // LoadLocalFile loads a configuration using the default manager.
-func LoadLocalFile(path string) (ConfigCore, status.Status) {
+func LoadLocalFile(path string) status.Status {
 	return GConfig.LoadLocalFile(path)
 }
 
 // LoadIdentity loads a configuration Identity using the default manager.
-func LoadIdentity(id identity.Identity) (ConfigCore, status.Status) {
+func LoadIdentity(id identity.Identity) status.Status {
 	return GConfig.LoadIdentity(id)
 }
 
@@ -35,7 +20,7 @@ func LoadIdentity(id identity.Identity) (ConfigCore, status.Status) {
 func (m *Config) LoadEtcd(
 	path string,
 	endpoints []identity.Uri,
-) (ConfigCore, status.Status) {
+) status.Status {
 	return m.loadConfigFile(
 		path,
 		observe.NewEtcdObserver(),
@@ -51,16 +36,20 @@ func (m *Config) loadConfigFile(
 	path string,
 	observer observe.Observer,
 	option observe.Option,
-) (ConfigCore, status.Status) {
+) status.Status {
+	if m == nil {
+		return status.InvalidArgumentErrorf("config manager is nil")
+	}
+
 	if path == "" {
-		return nil, status.InvalidArgumentErrorf(
+		return status.InvalidArgumentErrorf(
 			"configuration file path is empty",
 		)
 	}
 
 	id, err := identity.NewIdentity(path)
 	if err != nil {
-		return nil, status.InvalidArgumentWrap(
+		return status.InvalidArgumentWrap(
 			"invalid configuration identity",
 			err,
 		)
@@ -75,30 +64,32 @@ func (m *Config) loadIdentity(
 	id identity.Identity,
 	observer observe.Observer,
 	option observe.Option,
-) (ConfigCore, status.Status) {
+) status.Status {
+	if m == nil {
+		return status.InvalidArgumentErrorf("config manager is nil")
+	}
+
 	m.loadMu.Lock()
 	defer m.loadMu.Unlock()
 
 	if m.bgName == "" {
-		return nil, status.FailedPreconditionErrorf(
+		return status.FailedPreconditionErrorf(
 			"background configuration name is empty",
 		)
 	}
 
 	if m.onlineName == "" {
-		return nil, status.FailedPreconditionErrorf(
+		return status.FailedPreconditionErrorf(
 			"online configuration name is empty",
 		)
 	}
 
 	if observer == nil {
-		return nil, status.InvalidArgumentErrorf(
-			"observer is nil",
-		)
+		return status.InvalidArgumentErrorf("observer is nil")
 	}
 
 	if m.Creator == nil {
-		return nil, status.FailedPreconditionErrorf(
+		return status.FailedPreconditionErrorf(
 			"config creator is not initialized",
 		)
 	}
@@ -107,7 +98,7 @@ func (m *Config) loadIdentity(
 	defer m.observeMu.Unlock()
 
 	if m.observer != nil {
-		return nil, status.FailedPreconditionErrorf(
+		return status.FailedPreconditionErrorf(
 			"observer has already been set",
 		)
 	}
@@ -117,13 +108,13 @@ func (m *Config) loadIdentity(
 
 	content, st := observer.Bootstrap(option)
 	if !st.Ok() {
-		return nil, st
+		return st
 	}
 
 	// Create the observed configuration using the background name.
 	loadConf := m.Creator(m.bgName)
 	if loadConf == nil {
-		return nil, status.InternalErrorf(
+		return status.InternalErrorf(
 			"config creator returned nil",
 		)
 	}
@@ -132,7 +123,7 @@ func (m *Config) loadIdentity(
 	loadConf.CloneEnvSettings(m.bgConfig)
 
 	if st := loadConf.LoadString(content, id.Type); !st.Ok() {
-		return nil, st
+		return st
 	}
 
 	// Apply the existing trigger processing.
@@ -148,19 +139,13 @@ func (m *Config) loadIdentity(
 	}
 
 	if !st.Ok() {
-		return nil, st
+		return st
 	}
 
 	if result == nil {
-		return nil, status.InternalErrorf(
+		return status.InternalErrorf(
 			"configuration processing returned nil",
 		)
-	}
-
-	// Create an independent configuration for the caller.
-	returnConfig, st := cloneConfig(result)
-	if !st.Ok() {
-		return nil, st
 	}
 
 	// Commit the initial configuration to the Observer.
@@ -169,7 +154,7 @@ func (m *Config) loadIdentity(
 		NewConfig: content,
 	})
 	if !st.Ok() {
-		return nil, st
+		return st
 	}
 
 	// Publish the successfully initialized configuration and Observer.
@@ -177,11 +162,11 @@ func (m *Config) loadIdentity(
 	m.onlineConfig = result
 	m.observer = observer
 
-	return returnConfig, status.OkStatus()
+	return status.OkStatus()
 }
 
 // LoadLocalFile loads configuration from a local file.
-func (m *Config) LoadLocalFile(path string) (ConfigCore, status.Status) {
+func (m *Config) LoadLocalFile(path string) status.Status {
 	return m.loadConfigFile(
 		path,
 		observe.NewLocalFileObserver(),
@@ -190,16 +175,16 @@ func (m *Config) LoadLocalFile(path string) (ConfigCore, status.Status) {
 }
 
 // LoadIdentity loads configuration from a local file Identity.
-func (m *Config) LoadIdentity(id identity.Identity) (ConfigCore, status.Status) {
+func (m *Config) LoadIdentity(id identity.Identity) status.Status {
 	if id.Url.Type != identity.LocalFileType {
-		return nil, status.InvalidArgumentErrorf(
+		return status.InvalidArgumentErrorf(
 			"identity is not a local file",
 		)
 	}
 
 	path := id.Url.LocalPath()
 	if path == "" {
-		return nil, status.InvalidArgumentErrorf(
+		return status.InvalidArgumentErrorf(
 			"configuration file path is empty",
 		)
 	}
@@ -212,7 +197,7 @@ func (m *Config) LoadIdentity(id identity.Identity) (ConfigCore, status.Status) 
 }
 
 // LoadPeriod loads configuration using a periodic observer.
-func (m *Config) LoadPeriod(path string) (ConfigCore, status.Status) {
+func (m *Config) LoadPeriod(path string) status.Status {
 	return m.loadConfigFile(
 		path,
 		observe.NewPeriodLocalObserver(),
@@ -221,7 +206,7 @@ func (m *Config) LoadPeriod(path string) (ConfigCore, status.Status) {
 }
 
 // LoadHTTP loads configuration using an HTTP observer.
-func (m *Config) LoadHTTP(path string) (ConfigCore, status.Status) {
+func (m *Config) LoadHTTP(path string) status.Status {
 	return m.loadConfigFile(
 		path,
 		observe.NewHTTPObserver(),
@@ -230,10 +215,92 @@ func (m *Config) LoadHTTP(path string) (ConfigCore, status.Status) {
 }
 
 // LoadRedis loads configuration using a Redis observer.
-func (m *Config) LoadRedis(path string) (ConfigCore, status.Status) {
+func (m *Config) LoadRedis(path string) status.Status {
 	return m.loadConfigFile(
 		path,
 		observe.NewRedisObserver(),
 		observe.Option{},
 	)
+}
+
+// LoadString loads configuration data from a string.
+func (m *Config) LoadString(
+	content string,
+	configType identity.ConfigType,
+) status.Status {
+	if m == nil {
+		return status.InvalidArgumentErrorf("config manager is nil")
+	}
+
+	m.loadMu.Lock()
+	defer m.loadMu.Unlock()
+
+	if m.Creator == nil {
+		return status.FailedPreconditionErrorf(
+			"config creator is not initialized",
+		)
+	}
+
+	if m.bgName == "" {
+		return status.FailedPreconditionErrorf(
+			"background configuration name is empty",
+		)
+	}
+
+	if m.onlineName == "" {
+		return status.FailedPreconditionErrorf(
+			"online configuration name is empty",
+		)
+	}
+
+	loadConf := m.Creator(m.bgName)
+	if loadConf == nil {
+		return status.InternalErrorf(
+			"config creator returned nil",
+		)
+	}
+
+	// Copy environment variable settings from the background configuration.
+	loadConf.CloneEnvSettings(m.bgConfig)
+
+	if st := loadConf.LoadString(content, configType); !st.Ok() {
+		return st
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var (
+		result ConfigCore
+		st     status.Status
+	)
+
+	if m.onlineConfig == nil {
+		result, st = m.OnLoad(loadConf)
+	} else {
+		result, st = m.OnChange(loadConf)
+	}
+
+	if !st.Ok() {
+		return st
+	}
+
+	if result == nil {
+		return status.InternalErrorf(
+			"configuration processing returned nil",
+		)
+	}
+
+	m.observedConfig = loadConf
+	m.onlineConfig = result
+
+	return status.OkStatus()
+}
+
+// LoadStringAutoDetect loads configuration data from a string
+// and automatically detects the configuration format.
+func (m *Config) LoadStringAutoDetect(
+	content string,
+) status.Status {
+	return m.LoadString(content, identity.AutoDetectType)
 }
