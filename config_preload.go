@@ -21,7 +21,7 @@ import (
 	"github.com/kumo-go/status"
 )
 
-// background returns the initialized background configuration.
+// Background returns the initialized background configuration.
 func (m *Config) background() ConfigCore {
 	if m == nil {
 		panic("config manager is nil")
@@ -40,28 +40,57 @@ func (m *Config) background() ConfigCore {
 // BindEnv binds a background configuration key to environment
 // variables.
 func (m *Config) BindEnv(key string, envNames ...string) status.Status {
-	return m.background().BindEnv(key, envNames...)
+	writer, st := m.BackgroundWriter()
+	if !st.Ok() {
+		return st
+	}
+
+	return writer.BindEnv(key, envNames...)
 }
 
 // SetEnvPrefix sets the environment variable prefix.
-func (m *Config) SetEnvPrefix(prefix string) {
-	m.background().SetEnvPrefix(prefix)
+func (m *Config) SetEnvPrefix(prefix string) status.Status {
+	writer, st := m.BackgroundWriter()
+	if !st.Ok() {
+		return st
+	}
+
+	writer.SetEnvPrefix(prefix)
+	return status.OkStatus()
 }
 
 // AutomaticEnv enables automatic environment variable lookup.
-func (m *Config) AutomaticEnv() {
-	m.background().AutomaticEnv()
+func (m *Config) AutomaticEnv() status.Status {
+	writer, st := m.BackgroundWriter()
+	if !st.Ok() {
+		return st
+	}
+
+	writer.AutomaticEnv()
+	return status.OkStatus()
 }
 
 // SetEnvKeyReplacer sets the environment key replacer.
-func (m *Config) SetEnvKeyReplacer(replacer *strings.Replacer) {
-	m.background().SetEnvKeyReplacer(replacer)
+func (m *Config) SetEnvKeyReplacer(replacer *strings.Replacer) status.Status {
+	writer, st := m.BackgroundWriter()
+	if !st.Ok() {
+		return st
+	}
+
+	writer.SetEnvKeyReplacer(replacer)
+	return status.OkStatus()
 }
 
 // AllowEmptyEnv controls whether empty environment variables
 // are considered set.
-func (m *Config) AllowEmptyEnv(allow bool) {
-	m.background().AllowEmptyEnv(allow)
+func (m *Config) AllowEmptyEnv(allow bool) status.Status {
+	writer, st := m.BackgroundWriter()
+	if !st.Ok() {
+		return st
+	}
+
+	writer.AllowEmptyEnv(allow)
+	return status.OkStatus()
 }
 
 func (m *Config) BindEnvOrDie(key, envName string) {

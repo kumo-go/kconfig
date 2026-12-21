@@ -20,31 +20,6 @@ import (
 	"github.com/kumo-go/status"
 )
 
-// SetBackground replaces the background configuration with an independent
-// clone of the supplied configuration.
-func (m *Config) SetBackground(c ConfigCore) status.Status {
-	if c == nil {
-		return status.InvalidArgumentErrorf(
-			"background configuration is nil",
-		)
-	}
-
-	clone, st := cloneConfig(c)
-	if !st.Ok() {
-		return st
-	}
-
-	m.loadMu.Lock()
-	defer m.loadMu.Unlock()
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	m.bgConfig = clone
-
-	return status.OkStatus()
-}
-
 // SetObserver sets the configuration observer.
 //
 // The observer must have completed Bootstrap and the caller must have

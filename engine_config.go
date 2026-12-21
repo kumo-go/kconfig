@@ -24,8 +24,6 @@ import (
 )
 
 type engineConfig struct {
-	*ConfigHelper
-
 	v          *engine.Engine
 	name       string
 	configType identity.ConfigType
@@ -37,17 +35,11 @@ func NewEngineConfig(name string) ConfigCore {
 }
 
 func newEngineConfig(v *engine.Engine, name string) *engineConfig {
-	c := &engineConfig{
+	return &engineConfig{
 		v:          v,
 		name:       name,
 		configType: identity.UnknownType,
 	}
-
-	c.ConfigHelper = &ConfigHelper{
-		ConfigCore: c,
-	}
-
-	return c
 }
 
 // Name returns the configuration name.
@@ -152,12 +144,13 @@ func (c *engineConfig) Sub(key string) ConfigCore {
 }
 
 // View returns a read-only view over the same underlying Engine instance.
-func (c *engineConfig) View() ConfigViewCore {
-	return &engineConfigView{
-		v:          c.v,
-		name:       c.name,
-		configType: c.configType,
-	}
+func (c *engineConfig) View() *ConfigView {
+	return newConfigCoreView(c)
+}
+
+// Writer returns a write handle over the same underlying Engine instance.
+func (c *engineConfig) Writer() *ConfigWriter {
+	return newConfigCoreWriter(c)
 }
 
 // LoadString loads configuration from a string using the specified format.
@@ -241,104 +234,6 @@ func (c *engineConfig) SetString(key string, value string) {
 	c.v.Set(key, value)
 }
 
-// engineConfigView is a read-only view over an Engine instance.
-type engineConfigView struct {
-	v          *engine.Engine
-	name       string
-	configType identity.ConfigType
-}
-
-// Name returns the configuration name.
-func (c *engineConfigView) Name() string {
-	return c.name
-}
-
-// Type returns the configuration format.
-func (c *engineConfigView) Type() identity.ConfigType {
-	return c.configType
-}
-
-// Clone creates an independent mutable configuration.
-func (c *engineConfigView) Clone() ConfigCore {
-	return newEngineConfigWithType(c.v.Clone(), c.name, c.configType)
-}
-
-// GetRaw returns the raw value associated with key.
-func (c *engineConfigView) GetRaw(key string) (any, status.Status) {
-	if !c.v.IsSet(key) {
-		return nil, status.NotFoundErrorf("configuration key %q not found", key)
-	}
-
-	return cloneConfigValue(c.v.Get(key)), status.OkStatus()
-}
-
-// GetBool returns the boolean value associated with key.
-func (c *engineConfigView) GetBool(key string) (bool, status.Status) {
-	return c.v.GetBool(key)
-}
-
-// GetInt returns the integer value associated with key.
-func (c *engineConfigView) GetInt(key string) (int, status.Status) {
-	return c.v.GetInt(key)
-}
-
-// GetFloat returns the floating-point value associated with key.
-func (c *engineConfigView) GetFloat(key string) (float64, status.Status) {
-	return c.v.GetFloat64(key)
-}
-
-// GetString returns the string value associated with key.
-func (c *engineConfigView) GetString(key string) (string, status.Status) {
-	return c.v.GetString(key)
-}
-
-// Exists reports whether key exists.
-func (c *engineConfigView) Exists(key string) bool {
-	return c.v.IsSet(key)
-}
-
-// Dump serializes the configuration using the specified format.
-func (c *engineConfigView) Dump(configType identity.ConfigType) (string, status.Status) {
-	if configType == identity.AutoDetectType || configType == identity.UnknownType {
-		return "", status.InvalidArgumentErrorf(
-			"invalid configuration format for dump: %v",
-			configType,
-		)
-	}
-
-	return c.v.Serialize(configType)
-}
-
-// ToString returns the effective configuration as indented JSON.
-func (c *engineConfigView) ToString() string {
-	data, err := json.MarshalIndent(c.v.AllSettings(), "", "  ")
-	if err != nil {
-		return ""
-	}
-
-	return string(data)
-}
-
-// ContainPrefix reports whether any configuration key has the given prefix.
-func (c *engineConfigView) ContainPrefix(prefix string) bool {
-	return containPrefix(c.v, prefix)
-}
-
-// Sub returns an independent configuration subtree.
-func (c *engineConfigView) Sub(key string) ConfigCore {
-	sub := c.v.Sub(key)
-	if sub == nil {
-		return nil
-	}
-
-	v := engine.New()
-	if st := v.MergeConfigMap(cloneConfigMap(sub.AllSettings())); !st.Ok() {
-		panic(st)
-	}
-
-	return newEngineConfigWithType(v, c.name+"."+key, c.configType)
-}
-
 // containPrefix reports whether any configuration key has the given prefix.
 func containPrefix(v *engine.Engine, prefix string) bool {
 	prefix = strings.TrimSuffix(prefix, ".")
@@ -410,38 +305,6 @@ func (c *engineConfig) AllSettings() (map[string]any, status.Status) {
 	return cloneConfigMap(c.v.AllSettings()), status.OkStatus()
 }
 
-// Resolve returns the resolved value associated with key.
-func (c *engineConfig) Resolve(key string) (any, status.Status) {
-	value, st := c.GetRaw(key)
-	if !st.Ok() {
-		return nil, st
-	}
-
-	return resolveValue(c.View(), key, value)
-}
-
-// ResolveAll resolves all settings, including environment variable
-// overrides.
-func (c *engineConfig) ResolveAll() (any, status.Status) {
-	value, st := c.AllSettings()
-	if !st.Ok() {
-		return nil, st
-	}
-
-	return resolveValue(c.View(), "", value)
-}
-
-// ResolveAllWithoutEnv resolves all settings without applying
-// environment variable overrides.
-func (c *engineConfig) ResolveAllWithoutEnv() (any, status.Status) {
-	value, st := c.AllSettingsWithoutEnv()
-	if !st.Ok() {
-		return nil, st
-	}
-
-	return resolveValue(c.View(), "", value)
-}
-
 // AllSettingsWithoutEnv returns all configuration settings without
 // resolving environment variable overrides.
 func (c *engineConfig) AllSettingsWithoutEnv() (map[string]any, status.Status) {
@@ -452,60 +315,4 @@ func (c *engineConfig) AllSettingsWithoutEnv() (map[string]any, status.Status) {
 	}
 
 	return cloneConfigMap(c.v.AllSettingsWithoutEnv()), status.OkStatus()
-}
-
-// AllSettings returns all configuration settings, resolving environment
-// variable overrides.
-func (c *engineConfigView) AllSettings() (map[string]any, status.Status) {
-	if c == nil || c.v == nil {
-		return nil, status.FailedPreconditionErrorf(
-			"configuration is not initialized",
-		)
-	}
-
-	return cloneConfigMap(c.v.AllSettings()), status.OkStatus()
-}
-
-// AllSettingsWithoutEnv returns all configuration settings without
-// resolving environment variable overrides.
-func (c *engineConfigView) AllSettingsWithoutEnv() (map[string]any, status.Status) {
-	if c == nil || c.v == nil {
-		return nil, status.FailedPreconditionErrorf(
-			"configuration is not initialized",
-		)
-	}
-
-	return cloneConfigMap(c.v.AllSettingsWithoutEnv()), status.OkStatus()
-}
-
-// Resolve returns the resolved value associated with key.
-func (c *engineConfigView) Resolve(key string) (any, status.Status) {
-	value, st := c.GetRaw(key)
-	if !st.Ok() {
-		return nil, st
-	}
-
-	return resolveValue(c, key, value)
-}
-
-// ResolveAll resolves all settings, including environment variable
-// overrides.
-func (c *engineConfigView) ResolveAll() (any, status.Status) {
-	value, st := c.AllSettings()
-	if !st.Ok() {
-		return nil, st
-	}
-
-	return resolveValue(c, "", value)
-}
-
-// ResolveAllWithoutEnv resolves all settings without applying
-// environment variable overrides.
-func (c *engineConfigView) ResolveAllWithoutEnv() (any, status.Status) {
-	value, st := c.AllSettingsWithoutEnv()
-	if !st.Ok() {
-		return nil, st
-	}
-
-	return resolveValue(c, "", value)
 }

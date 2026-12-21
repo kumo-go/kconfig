@@ -25,8 +25,7 @@ import (
 )
 
 // SaveConfigFile saves a configuration using the default manager.
-func SaveConfigFile(path string, c ConfigCore) status.Status {
-
+func SaveConfigFile(path string, c *ConfigView) status.Status {
 	return GConfig.SaveConfigFile(path, c)
 }
 
@@ -36,7 +35,7 @@ func SaveConfigFile(path string, c ConfigCore) status.Status {
 // registered, the configuration's original ConfigType is used.
 func (m *Config) SaveConfigFile(
 	path string,
-	c ConfigCore,
+	c *ConfigView,
 ) status.Status {
 	if path == "" {
 		return status.InvalidArgumentErrorf(
@@ -67,7 +66,7 @@ func (m *Config) SaveConfigFile(
 }
 
 // Dump exports the configuration using its original ConfigType.
-func (m *Config) Dump(c ConfigViewCore) (string, status.Status) {
+func (m *Config) Dump(c *ConfigView) (string, status.Status) {
 	if c == nil {
 		return "", status.InvalidArgumentErrorf(
 			"configuration is nil",
@@ -79,7 +78,7 @@ func (m *Config) Dump(c ConfigViewCore) (string, status.Status) {
 
 // DumpType exports the configuration using the specified ConfigType.
 func (m *Config) DumpType(
-	c ConfigViewCore,
+	c *ConfigView,
 	configType identity.ConfigType,
 ) (string, status.Status) {
 	if c == nil {
@@ -98,7 +97,7 @@ func (m *Config) DumpType(
 // ConfigType.
 func (m *Config) DumpFile(
 	path string,
-	c ConfigViewCore,
+	c *ConfigView,
 ) status.Status {
 	if c == nil {
 		return status.InvalidArgumentErrorf(
@@ -117,7 +116,7 @@ func (m *Config) DumpFile(
 // even if they share the same ConfigRealType.
 func (m *Config) DumpFileType(
 	path string,
-	c ConfigViewCore,
+	c *ConfigView,
 	configType identity.ConfigType,
 ) status.Status {
 	if path == "" {
@@ -180,7 +179,7 @@ func (m *Config) DumpFileType(
 // DumpFileExact exports the configuration without changing the supplied path.
 func (m *Config) DumpFileExact(
 	path string,
-	c ConfigViewCore,
+	c *ConfigView,
 ) status.Status {
 	if c == nil {
 		return status.InvalidArgumentErrorf(
@@ -195,7 +194,7 @@ func (m *Config) DumpFileExact(
 // without changing the supplied path.
 func (m *Config) DumpFileExactType(
 	path string,
-	c ConfigViewCore,
+	c *ConfigView,
 	configType identity.ConfigType,
 ) status.Status {
 	if path == "" {

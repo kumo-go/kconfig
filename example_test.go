@@ -59,16 +59,13 @@ func ExampleConfig_LoadLocalFile() {
 		panic(err)
 	}
 
-	manager := &kconfig.Config{
-		Creator: kconfig.NewEngineConfig,
-	}
+	manager := kconfig.NewConfig("background", "application")
 
-	conf, st := manager.LoadLocalFile(path)
-	if !st.Ok() {
+	if st := manager.LoadLocalFile(path); !st.Ok() {
 		panic(st)
 	}
 
-	name, st := conf.GetString("app.name")
+	name, st := manager.Online().GetString("app.name")
 	if !st.Ok() {
 		panic(st)
 	}
@@ -91,11 +88,9 @@ func ExampleConfig_StartObserve() {
 		panic(err)
 	}
 
-	manager := &kconfig.Config{
-		Creator: kconfig.NewEngineConfig,
-	}
+	manager := kconfig.NewConfig("background", "application")
 
-	if _, st := manager.LoadLocalFile(path); !st.Ok() {
+	if st := manager.LoadLocalFile(path); !st.Ok() {
 		panic(st)
 	}
 

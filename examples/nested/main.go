@@ -96,24 +96,24 @@ func main() {
 	conf := kconfig.NewConfig("background", "nested")
 
 	// Preload environment variable bindings into Background.
-	kconfig.BindEnvOrDie(conf, "app.name", "APP_NAME")
+	conf.BindEnvOrDie("app.name", "APP_NAME")
 
-	kconfig.BindEnvOrDie(conf, "app.http_server.host", "APP_HTTP_HOST")
-	kconfig.BindEnvOrDie(conf, "app.http_server.port", "APP_HTTP_PORT")
-	kconfig.BindEnvOrDie(conf, "app.http_server.tls.enabled", "APP_HTTP_TLS_ENABLED")
+	conf.BindEnvOrDie("app.http_server.host", "APP_HTTP_HOST")
+	conf.BindEnvOrDie("app.http_server.port", "APP_HTTP_PORT")
+	conf.BindEnvOrDie("app.http_server.tls.enabled", "APP_HTTP_TLS_ENABLED")
 
-	kconfig.BindEnvOrDie(conf, "app.database.host", "APP_DATABASE_HOST")
-	kconfig.BindEnvOrDie(conf, "app.database.port", "APP_DATABASE_PORT")
-	kconfig.BindEnvOrDie(conf, "app.database.credentials.username", "APP_DATABASE_USERNAME")
-	kconfig.BindEnvOrDie(conf, "app.database.credentials.password", "APP_DATABASE_PASSWORD")
-	kconfig.BindEnvOrDie(conf, "app.database.pool.max_open", "APP_DATABASE_POOL_MAX_OPEN")
+	conf.BindEnvOrDie("app.database.host", "APP_DATABASE_HOST")
+	conf.BindEnvOrDie("app.database.port", "APP_DATABASE_PORT")
+	conf.BindEnvOrDie("app.database.credentials.username", "APP_DATABASE_USERNAME")
+	conf.BindEnvOrDie("app.database.credentials.password", "APP_DATABASE_PASSWORD")
+	conf.BindEnvOrDie("app.database.pool.max_open", "APP_DATABASE_POOL_MAX_OPEN")
 
-	kconfig.BindEnvOrDie(conf, "app.redis.host", "APP_REDIS_HOST")
-	kconfig.BindEnvOrDie(conf, "app.redis.port", "APP_REDIS_PORT")
-	kconfig.BindEnvOrDie(conf, "app.redis.password", "APP_REDIS_PASSWORD")
+	conf.BindEnvOrDie("app.redis.host", "APP_REDIS_HOST")
+	conf.BindEnvOrDie("app.redis.port", "APP_REDIS_PORT")
+	conf.BindEnvOrDie("app.redis.password", "APP_REDIS_PASSWORD")
 
-	kconfig.BindEnvOrDie(conf, "app.logger.level", "APP_LOGGER_LEVEL")
-	kconfig.BindEnvOrDie(conf, "app.logger.output.path", "APP_LOGGER_OUTPUT_PATH")
+	conf.BindEnvOrDie("app.logger.level", "APP_LOGGER_LEVEL")
+	conf.BindEnvOrDie("app.logger.output.path", "APP_LOGGER_OUTPUT_PATH")
 
 	// LoadString inherits the environment settings from Background.
 	if st := conf.LoadString(string(content), identity.YamlType); !st.Ok() {
@@ -127,16 +127,7 @@ func main() {
 	}
 
 	// Resolve environment values while preserving configuration value types.
-	onlineConfig := online.Clone()
-	if onlineConfig == nil {
-		panic("failed to clone online configuration")
-	}
-
-	helper := &kconfig.ConfigHelper{
-		ConfigCore: onlineConfig,
-	}
-
-	resolved, st := helper.Resolve("app")
+	resolved, st := online.Resolve("app")
 	if !st.Ok() {
 		panic(st)
 	}

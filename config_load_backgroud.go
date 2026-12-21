@@ -54,7 +54,21 @@ func (m *Config) LoadStringBackground(
 		return st
 	}
 
-	return m.SetBackground(background)
+	m.loadMu.Lock()
+	defer m.loadMu.Unlock()
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if m.onlineConfig != nil {
+		return status.FailedPreconditionErrorf(
+			"background configuration is locked after the online configuration is initialized",
+		)
+	}
+
+	m.bgConfig = background
+
+	return status.OkStatus()
 }
 
 // LoadStringBackgroundAutoDetect loads background configuration data

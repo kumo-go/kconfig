@@ -26,8 +26,8 @@ import (
 type ConfigTrigger interface {
 	Prefix() string
 
-	OnLoad(biConf ConfigCore, loadConf ConfigCore, out ConfigCore) status.Status
-	OnUpdate(onlineConf ConfigCore, loadConf ConfigCore, out ConfigCore) status.Status
+	OnLoad(biConf *ConfigView, loadConf *ConfigView, out *ConfigWriter) status.Status
+	OnUpdate(onlineConf *ConfigView, loadConf *ConfigView, out *ConfigWriter) status.Status
 }
 
 type ConfigRegistry interface {
@@ -217,7 +217,7 @@ func (m *Config) OnLoad(loadConf ConfigCore) (ConfigCore, status.Status) {
 			continue
 		}
 
-		if st := trigger.OnLoad(m.bgConfig, loadConf, out); !st.Ok() {
+		if st := trigger.OnLoad(m.bgConfig.View(), loadConf.View(), out.Writer()); !st.Ok() {
 			return nil, st
 		}
 	}
@@ -251,7 +251,7 @@ func (m *Config) OnChange(loadConf ConfigCore) (ConfigCore, status.Status) {
 			continue
 		}
 
-		if st := trigger.OnUpdate(m.onlineConfig, loadConf, out); !st.Ok() {
+		if st := trigger.OnUpdate(m.onlineConfig.View(), loadConf.View(), out.Writer()); !st.Ok() {
 			return nil, st
 		}
 	}

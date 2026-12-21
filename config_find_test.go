@@ -24,19 +24,23 @@ func newFinderTestConfig(t *testing.T) *Config {
 	t.Helper()
 
 	return &Config{
-		Creator: NewEngineConfig,
+		bgName:     "background",
+		onlineName: "online",
+		Creator:    NewEngineConfig,
 	}
 }
 
 func requireFinderLoadSuccess(t *testing.T, m *Config, id identity.Identity, want string) {
 	t.Helper()
 
-	got, st := m.LoadIdentity(id)
+	st := m.LoadIdentity(id)
 	if !st.Ok() {
 		t.Fatalf("LoadIdentity() failed: %v", st)
 	}
+
+	got := m.Online()
 	if got == nil {
-		t.Fatal("LoadIdentity() returned nil configuration")
+		t.Fatal("Online() was not updated")
 	}
 
 	value, st := got.GetString("name")
@@ -47,9 +51,6 @@ func requireFinderLoadSuccess(t *testing.T, m *Config, id identity.Identity, wan
 		t.Fatalf("name = %q, want %q", value, want)
 	}
 
-	if m.Online() == nil {
-		t.Fatal("Online() was not updated")
-	}
 	if m.Observed() == nil {
 		t.Fatal("Observed() was not updated")
 	}
@@ -176,12 +177,9 @@ func TestConfigLoadIdentityRejectsNonLocalIdentity(t *testing.T) {
 
 	m := newFinderTestConfig(t)
 
-	got, st := m.LoadIdentity(*id)
+	st := m.LoadIdentity(*id)
 	if st.Ok() {
 		t.Fatal("LoadIdentity() expected an error for HTTP identity")
-	}
-	if got != nil {
-		t.Fatal("LoadIdentity() should return nil configuration")
 	}
 	if m.Online() != nil {
 		t.Fatal("Online() should not be updated")
@@ -192,12 +190,9 @@ func TestConfigLoadIdentityRejectsNonLocalIdentity(t *testing.T) {
 func TestConfigLoadIdentityRejectsEmptyPath(t *testing.T) {
 	m := newFinderTestConfig(t)
 
-	got, st := m.LoadIdentity(identity.Identity{})
+	st := m.LoadIdentity(identity.Identity{})
 	if st.Ok() {
 		t.Fatal("LoadIdentity() expected an error for empty identity")
-	}
-	if got != nil {
-		t.Fatal("LoadIdentity() should return nil configuration")
 	}
 	if m.Online() != nil {
 		t.Fatal("Online() should not be updated")
@@ -216,12 +211,9 @@ func TestConfigLoadIdentityFailureDoesNotPublish(t *testing.T) {
 
 	m := newFinderTestConfig(t)
 
-	got, st := m.LoadIdentity(*id)
+	st := m.LoadIdentity(*id)
 	if st.Ok() {
 		t.Fatal("LoadIdentity() expected an error for missing file")
-	}
-	if got != nil {
-		t.Fatal("LoadIdentity() should return nil configuration")
 	}
 	if m.Online() != nil {
 		t.Fatal("Online() should not be updated after failed load")

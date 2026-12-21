@@ -32,11 +32,11 @@ func main() {
 	conf := kconfig.NewConfig("background", "application")
 
 	// Preload environment variable bindings into Background.
-	kconfig.BindEnvOrDie(conf, "app.http_server.port", "APP_HTTP_PORT")
-	kconfig.BindEnvOrDie(conf, "app.database.host", "APP_DATABASE_HOST")
-	kconfig.BindEnvOrDie(conf, "app.database.password", "APP_DATABASE_PASSWORD")
-	kconfig.BindEnvOrDie(conf, "app.redis.host", "APP_REDIS_HOST")
-	kconfig.BindEnvOrDie(conf, "app.redis.port", "APP_REDIS_PORT")
+	conf.BindEnvOrDie("app.http_server.port", "APP_HTTP_PORT")
+	conf.BindEnvOrDie("app.database.host", "APP_DATABASE_HOST")
+	conf.BindEnvOrDie("app.database.password", "APP_DATABASE_PASSWORD")
+	conf.BindEnvOrDie("app.redis.host", "APP_REDIS_HOST")
+	conf.BindEnvOrDie("app.redis.port", "APP_REDIS_PORT")
 
 	// LoadString inherits the environment settings from Background.
 	if st := conf.LoadString(string(content), identity.YamlType); !st.Ok() {
@@ -49,18 +49,8 @@ func main() {
 		panic("online configuration is not initialized")
 	}
 
-	// ConfigHelper resolves environment values and preserves their
-	// original configuration value types.
-	onlineConfig := online.Clone()
-	if onlineConfig == nil {
-		panic("failed to clone online configuration")
-	}
-
-	helper := &kconfig.ConfigHelper{
-		ConfigCore: onlineConfig,
-	}
-
-	resolved, st := helper.Resolve("app")
+	// Resolve environment values and preserve their original types.
+	resolved, st := online.Resolve("app")
 	if !st.Ok() {
 		panic(st)
 	}
