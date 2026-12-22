@@ -23,11 +23,84 @@ import (
 	"github.com/kumo-go/status"
 )
 
+// ConfigTrigger defines a configuration change trigger.
+//
+// A ConfigTrigger observes configuration changes under a specific key prefix.
+// It participates in a two-phase configuration update process:
+//
+//  1. Validation phase: ChangeValidate checks whether the new configuration
+//     can be applied. It must not modify the active configuration or apply
+//     changes to the component's runtime state.
+//
+//  2. Apply phase: Apply is called only after all matching triggers have
+//     passed validation. It applies the new configuration to the component.
+//
+// All matching triggers must pass ChangeValidate before any trigger's Apply
+// method is called. If validation fails, the update is aborted and no Apply
+// method is called.
+//
+// The same process is used for initial configuration loading and subsequent
+// configuration changes.
+//
+// Configuration update flow:
+//
+//	Configuration Load / Change
+//	            |
+//	            v
+//	    Collect Matching Triggers
+//	            |
+//	            v
+//	     ChangeValidate (Pass 1)
+//	            |
+//	            v
+//	    All Triggers Validated?
+//	         /       \
+//	       No         Yes
+//	       |           |
+//	       v           v
+//	     Abort       Apply (Pass 2)
+//	       |           |
+//	       v           v
+//	  No Apply Calls  Apply All Triggers
+//	                       |
+//	                       v
+//	              Configuration Updated
+//
+// Both phases receive the online configuration and the configuration being
+// loaded. The configuration views are read-only from the trigger's perspective.
 type ConfigTrigger interface {
+	// Prefix returns the configuration key prefix watched by this trigger.
+	//
+	// The trigger participates in an update when the changed configuration
+	// contains keys matching this prefix.
 	Prefix() string
 
-	OnLoad(biConf *ConfigView, loadConf *ConfigView, out *ConfigWriter) status.Status
-	OnUpdate(onlineConf *ConfigView, loadConf *ConfigView, out *ConfigWriter) status.Status
+	// ChangeValidate validates whether the new configuration can be applied.
+	//
+	// This method is called during the validation phase, before any trigger
+	// is allowed to apply the new configuration.
+	//
+	// Implementations must perform validation only. They must not modify
+	// either configuration view or change the component's active runtime state.
+	//
+	// Returning an error aborts the entire configuration update. In that case,
+	// Apply is not called on any matching trigger.
+	ChangeValidate(
+		onlineConf *ConfigView,
+		loadConf *ConfigView,
+	) status.Status
+
+	// Apply applies the new configuration to the component.
+	//
+	// This method is called during the apply phase, only after every matching
+	// trigger has successfully completed ChangeValidate.
+	//
+	// Apply must not fail. Implementations should perform the actual runtime
+	// configuration update using the already validated configuration.
+	Apply(
+		onlineConf *ConfigView,
+		loadConf *ConfigView,
+	)
 }
 
 type ConfigRegistry interface {
@@ -230,25 +303,17 @@ func (m *Manager) processLoaded(
 		return nil, nil, st
 	}
 
-	var result ConfigCore
-
 	if m.onlineConfig == nil {
-		result, st = m.OnLoad(loadConf)
+		_, st = m.OnLoad(loadConf)
 	} else {
-		result, st = m.OnChange(loadConf)
+		_, st = m.OnChange(loadConf)
 	}
 
 	if !st.Ok() {
 		return nil, nil, st
 	}
 
-	if result == nil {
-		return nil, nil, status.InternalErrorf(
-			"configuration processing returned nil",
-		)
-	}
-
-	return loadConf, result, status.OkStatus()
+	return loadConf, loadConf, status.OkStatus()
 }
 
 // parseLoaded parses content into a new configuration and copies the
@@ -290,71 +355,64 @@ func (m *Manager) parseLoaded(
 }
 
 // OnLoad processes the initial configuration.
+//
+// Initial loading uses the same Validate → Apply flow as OnChange.
+// The online configuration passed to triggers is unset.
 func (m *Manager) OnLoad(loadConf ConfigCore) (ConfigCore, status.Status) {
-	triggers := m.ConfigTriggers()
-
-	if len(triggers) == 0 {
-		return cloneConfig(loadConf)
-	}
-
-	if m.Creator == nil {
-		return nil, status.FailedPreconditionErrorf(
-			"config creator is not initialized",
-		)
-	}
-
-	out := m.Creator("online")
-	if out == nil {
-		return nil, status.InternalErrorf(
-			"config creator returned nil output",
-		)
-	}
-
-	for _, trigger := range triggers {
-		if trigger == nil {
-			continue
-		}
-
-		if st := trigger.OnLoad(m.bgConfig.View(), loadConf.View(), out.Writer()); !st.Ok() {
-			return nil, st
-		}
-	}
-
-	return out, status.OkStatus()
+	return m.applyConfigTriggers(nil, loadConf)
 }
 
 // OnChange processes a configuration update.
+//
+// Configuration changes use the same Validate → Apply flow as OnLoad.
+// Triggers receive the current online configuration and the newly loaded
+// configuration.
 func (m *Manager) OnChange(loadConf ConfigCore) (ConfigCore, status.Status) {
-	triggers := m.ConfigTriggers()
+	return m.applyConfigTriggers(m.onlineConfig, loadConf)
+}
 
-	if len(triggers) == 0 {
-		return cloneConfig(loadConf)
-	}
-
-	if m.Creator == nil {
-		return nil, status.FailedPreconditionErrorf(
-			"config creator is not initialized",
+// applyConfigTriggers runs registered triggers through Validate then Apply.
+//
+// The online configuration is not updated here. Callers publish loadConf
+// only after this method returns successfully.
+func (m *Manager) applyConfigTriggers(
+	onlineConf ConfigCore,
+	loadConf ConfigCore,
+) (ConfigCore, status.Status) {
+	if loadConf == nil {
+		return nil, status.InvalidArgumentErrorf(
+			"configuration is nil",
 		)
 	}
 
-	out := m.Creator("online")
-	if out == nil {
-		return nil, status.InternalErrorf(
-			"config creator returned nil output",
-		)
-	}
+	onlineView := viewOf(onlineConf)
+	loadView := loadConf.View()
+	triggers := m.registeredConfigTriggers()
 
 	for _, trigger := range triggers {
-		if trigger == nil {
-			continue
-		}
-
-		if st := trigger.OnUpdate(m.onlineConfig.View(), loadConf.View(), out.Writer()); !st.Ok() {
+		if st := trigger.ChangeValidate(onlineView, loadView); !st.Ok() {
 			return nil, st
 		}
 	}
 
-	return out, status.OkStatus()
+	for _, trigger := range triggers {
+		trigger.Apply(onlineView, loadView)
+	}
+
+	return loadConf, status.OkStatus()
+}
+
+// registeredConfigTriggers returns registered triggers in registration
+// order, skipping nil entries.
+func (m *Manager) registeredConfigTriggers() []ConfigTrigger {
+	var registered []ConfigTrigger
+	for _, trigger := range m.ConfigTriggers() {
+		if trigger == nil {
+			continue
+		}
+		registered = append(registered, trigger)
+	}
+	return registered
 }
 
 // ConfigTriggers returns the registered triggers.
