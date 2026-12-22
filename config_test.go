@@ -21,31 +21,39 @@ func (r *managerTestRegistry) ConfigTriggers() []ConfigTrigger {
 type managerTestTrigger struct {
 	prefix string
 
-	onLoad   func(*ConfigView, *ConfigView, *ConfigWriter) status.Status
-	onUpdate func(*ConfigView, *ConfigView, *ConfigWriter) status.Status
+	validate func(*ConfigView, *ConfigView) status.Status
+	apply    func(*ConfigView, *ConfigView)
 
-	loadCalls   int
-	updateCalls int
+	validateCalls int
+	applyCalls    int
+
+	lastValidateOnline *ConfigView
+	lastValidateLoad   *ConfigView
+	lastApplyOnline    *ConfigView
+	lastApplyLoad      *ConfigView
 }
 
 func (t *managerTestTrigger) Prefix() string {
 	return t.prefix
 }
 
-func (t *managerTestTrigger) OnLoad(bg, load *ConfigView, out *ConfigWriter) status.Status {
-	t.loadCalls++
-	if t.onLoad != nil {
-		return t.onLoad(bg, load, out)
+func (t *managerTestTrigger) ChangeValidate(onlineConf, loadConf *ConfigView) status.Status {
+	t.validateCalls++
+	t.lastValidateOnline = onlineConf
+	t.lastValidateLoad = loadConf
+	if t.validate != nil {
+		return t.validate(onlineConf, loadConf)
 	}
 	return status.OkStatus()
 }
 
-func (t *managerTestTrigger) OnUpdate(online, load *ConfigView, out *ConfigWriter) status.Status {
-	t.updateCalls++
-	if t.onUpdate != nil {
-		return t.onUpdate(online, load, out)
+func (t *managerTestTrigger) Apply(onlineConf, loadConf *ConfigView) {
+	t.applyCalls++
+	t.lastApplyOnline = onlineConf
+	t.lastApplyLoad = loadConf
+	if t.apply != nil {
+		t.apply(onlineConf, loadConf)
 	}
-	return status.OkStatus()
 }
 
 func newManagerTestConfig(t *testing.T, name string) ConfigCore {
@@ -239,15 +247,19 @@ func TestConfigManagerLoadLocalFileUsesOnLoad(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	trigger := &managerTestTrigger{
-		prefix: "test",
-		onLoad: func(bg, load *ConfigView, out *ConfigWriter) status.Status {
-			value, st := load.GetString("name")
-			if !st.Ok() {
-				return st
+		prefix: "name",
+		validate: func(online, load *ConfigView) status.Status {
+			if online != nil {
+				t.Fatal("initial load should pass a nil online configuration")
 			}
-
-			out.SetString("processed", value)
-			return status.OkStatus()
+			_, st := load.GetString("name")
+			return st
+		},
+		apply: func(online, load *ConfigView) {
+			if online != nil {
+				t.Fatal("initial load should pass a nil online configuration")
+			}
+			requireManagerString(t, load, "name", "initial")
 		},
 	}
 
@@ -262,44 +274,42 @@ func TestConfigManagerLoadLocalFileUsesOnLoad(t *testing.T) {
 	st := m.LoadLocalFile(path)
 	requireManagerStatusOK(t, st)
 
-	if trigger.loadCalls != 1 {
-		t.Fatalf("OnLoad calls = %d, want 1", trigger.loadCalls)
+	if trigger.validateCalls != 1 {
+		t.Fatalf("ChangeValidate calls = %d, want 1", trigger.validateCalls)
 	}
 
-	if trigger.updateCalls != 0 {
-		t.Fatalf("OnUpdate calls = %d, want 0", trigger.updateCalls)
+	if trigger.applyCalls != 1 {
+		t.Fatalf("Apply calls = %d, want 1", trigger.applyCalls)
 	}
 
-	requireManagerString(t, m.Online(), "processed", "initial")
+	requireManagerString(t, m.Online(), "name", "initial")
 }
 
 func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: first\n")
 
 	trigger := &managerTestTrigger{
-		prefix: "test",
-		onLoad: func(_, load *ConfigView, out *ConfigWriter) status.Status {
-			value, st := load.GetString("name")
-			if !st.Ok() {
+		prefix: "name",
+		validate: func(online, load *ConfigView) status.Status {
+			if online == nil {
+				_, st := load.GetString("name")
 				return st
 			}
-			out.SetString("processed", value)
-			return status.OkStatus()
+
+			if _, st := online.GetString("name"); !st.Ok() {
+				return st
+			}
+			_, st := load.GetString("name")
+			return st
 		},
-		onUpdate: func(online, load *ConfigView, out *ConfigWriter) status.Status {
-			oldValue, st := online.GetString("processed")
-			if !st.Ok() {
-				return st
+		apply: func(online, load *ConfigView) {
+			if online == nil {
+				requireManagerString(t, load, "name", "first")
+				return
 			}
 
-			newValue, st := load.GetString("name")
-			if !st.Ok() {
-				return st
-			}
-
-			out.SetString("previous", oldValue)
-			out.SetString("processed", newValue)
-			return status.OkStatus()
+			requireManagerString(t, online, "name", "first")
+			requireManagerString(t, load, "name", "second")
 		},
 	}
 
@@ -314,7 +324,17 @@ func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 	// Initial load.
 	st := m.LoadLocalFile(path)
 	requireManagerStatusOK(t, st)
-	requireManagerString(t, m.Online(), "processed", "first")
+	requireManagerString(t, m.Online(), "name", "first")
+
+	if trigger.validateCalls != 1 || trigger.applyCalls != 1 {
+		t.Fatalf("initial load calls validate=%d apply=%d, want 1 and 1",
+			trigger.validateCalls, trigger.applyCalls)
+	}
+
+	trigger.apply = func(online, load *ConfigView) {
+		requireManagerString(t, online, "name", "first")
+		requireManagerString(t, load, "name", "second")
+	}
 
 	// Subsequent updates must go through ReceiveItem.
 	st = m.ReceiveItem(observe.Item{
@@ -323,37 +343,38 @@ func TestConfigManagerLoadLocalFileUsesOnChange(t *testing.T) {
 	})
 	requireManagerStatusOK(t, st)
 
-	online := m.Online()
-
-	if trigger.loadCalls != 1 {
-		t.Fatalf("OnLoad calls = %d, want 1", trigger.loadCalls)
+	if trigger.validateCalls != 2 {
+		t.Fatalf("ChangeValidate calls = %d, want 2", trigger.validateCalls)
 	}
 
-	if trigger.updateCalls != 1 {
-		t.Fatalf("OnUpdate calls = %d, want 1", trigger.updateCalls)
+	if trigger.applyCalls != 2 {
+		t.Fatalf("Apply calls = %d, want 2", trigger.applyCalls)
 	}
 
-	requireManagerString(t, online, "previous", "first")
-	requireManagerString(t, online, "processed", "second")
+	requireManagerString(t, m.Online(), "name", "second")
 
 	secondPath := writeManagerTestConfig(t, "name: third\n")
 
-	st = m.LoadLocalFile(secondPath)
-	requireManagerStatusOK(t, st)
-
-	if trigger.loadCalls != 1 {
-		t.Fatalf("OnLoad calls = %d, want 1", trigger.loadCalls)
+	trigger.apply = func(online, load *ConfigView) {
+		requireManagerString(t, online, "name", "second")
+		requireManagerString(t, load, "name", "third")
 	}
-	if trigger.updateCalls != 2 {
-		t.Fatalf("OnUpdate calls = %d, want 2", trigger.updateCalls)
-	}
-	requireManagerString(t, m.Online(), "previous", "second")
-	requireManagerString(t, m.Online(), "processed", "third")
 
 	st = m.LoadLocalFile(secondPath)
 	requireManagerStatusOK(t, st)
-	if trigger.updateCalls != 2 {
-		t.Fatalf("OnUpdate calls = %d, want 2 after unchanged reload", trigger.updateCalls)
+
+	if trigger.validateCalls != 3 {
+		t.Fatalf("ChangeValidate calls = %d, want 3", trigger.validateCalls)
+	}
+	if trigger.applyCalls != 3 {
+		t.Fatalf("Apply calls = %d, want 3", trigger.applyCalls)
+	}
+	requireManagerString(t, m.Online(), "name", "third")
+
+	st = m.LoadLocalFile(secondPath)
+	requireManagerStatusOK(t, st)
+	if trigger.applyCalls != 3 {
+		t.Fatalf("Apply calls = %d, want 3 after unchanged reload", trigger.applyCalls)
 	}
 }
 
@@ -363,7 +384,8 @@ func TestConfigManagerLoadLocalFileTriggerFailure(t *testing.T) {
 	expectedFailure := status.InternalErrorf("trigger failed")
 
 	trigger := &managerTestTrigger{
-		onLoad: func(_, _ *ConfigView, _ *ConfigWriter) status.Status {
+		prefix: "name",
+		validate: func(_, _ *ConfigView) status.Status {
 			return expectedFailure
 		},
 	}
@@ -380,6 +402,10 @@ func TestConfigManagerLoadLocalFileTriggerFailure(t *testing.T) {
 
 	requireManagerStatusError(t, st)
 
+	if trigger.applyCalls != 0 {
+		t.Fatalf("Apply calls = %d, want 0 after validation failure", trigger.applyCalls)
+	}
+
 	if m.Online() != nil {
 		t.Fatal("Online() should not be updated after trigger failure")
 	}
@@ -389,13 +415,9 @@ func TestConfigManagerLoadLocalFileNilTrigger(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
 	trigger := &managerTestTrigger{
-		onLoad: func(_, load *ConfigView, out *ConfigWriter) status.Status {
-			value, st := load.GetString("name")
-			if !st.Ok() {
-				return st
-			}
-			out.SetString("name", value)
-			return status.OkStatus()
+		prefix: "name",
+		apply: func(_, load *ConfigView) {
+			requireManagerString(t, load, "name", "initial")
 		},
 	}
 
@@ -412,31 +434,29 @@ func TestConfigManagerLoadLocalFileNilTrigger(t *testing.T) {
 	st := m.LoadLocalFile(path)
 	requireManagerStatusOK(t, st)
 
-	if trigger.loadCalls != 1 {
-		t.Fatalf("OnLoad calls = %d, want 1", trigger.loadCalls)
+	if trigger.validateCalls != 1 {
+		t.Fatalf("ChangeValidate calls = %d, want 1", trigger.validateCalls)
+	}
+	if trigger.applyCalls != 1 {
+		t.Fatalf("Apply calls = %d, want 1", trigger.applyCalls)
 	}
 
 	requireManagerString(t, m.Online(), "name", "initial")
 }
 
-func TestConfigManagerLoadLocalFileCreatorReturnsNilOutput(t *testing.T) {
+func TestConfigManagerLoadLocalFileCreatorReturnsNil(t *testing.T) {
 	path := writeManagerTestConfig(t, "name: initial\n")
 
-	calls := 0
 	m := Manager{
 		bgName:     "background",
 		onlineName: "online",
 		bgConfig:   NewEngineConfig("background"),
-		Creator: func(name string) ConfigCore {
-			calls++
-			if name == "online" {
-				return nil
-			}
-			return NewEngineConfig(name)
+		Creator: func(string) ConfigCore {
+			return nil
 		},
 		ConfigRegistry: &managerTestRegistry{
 			triggers: []ConfigTrigger{
-				&managerTestTrigger{},
+				&managerTestTrigger{prefix: "name"},
 			},
 		},
 	}
@@ -444,10 +464,6 @@ func TestConfigManagerLoadLocalFileCreatorReturnsNilOutput(t *testing.T) {
 	st := m.LoadLocalFile(path)
 
 	requireManagerStatusError(t, st)
-
-	if calls != 2 {
-		t.Fatalf("Creator calls = %d, want 2", calls)
-	}
 
 	if m.Online() != nil {
 		t.Fatal("Online() should not be updated")
@@ -469,59 +485,21 @@ func TestConfigManagerOnLoadWithoutTriggers(t *testing.T) {
 	got, st := m.OnLoad(source)
 	requireManagerStatusOK(t, st)
 
-	if got == nil {
-		t.Fatal("expected cloned configuration")
+	if got != source {
+		t.Fatal("OnLoad should return the loaded configuration")
 	}
 
 	requireManagerString(t, got, "name", "original")
-
-	got.SetString("name", "changed")
-	requireManagerString(t, source, "name", "original")
-}
-
-func TestConfigManagerOnLoadWithoutCreator(t *testing.T) {
-	source := newManagerTestConfig(t, "source")
-
-	m := Manager{
-		ConfigRegistry: &managerTestRegistry{
-			triggers: []ConfigTrigger{&managerTestTrigger{}},
-		},
-	}
-
-	got, st := m.OnLoad(source)
-
-	requireManagerStatusError(t, st)
-	if got != nil {
-		t.Fatal("expected nil configuration")
-	}
-}
-
-func TestConfigManagerOnLoadNilOutput(t *testing.T) {
-	source := newManagerTestConfig(t, "source")
-
-	m := Manager{
-		Creator: func(string) ConfigCore {
-			return nil
-		},
-		ConfigRegistry: &managerTestRegistry{
-			triggers: []ConfigTrigger{&managerTestTrigger{}},
-		},
-	}
-
-	got, st := m.OnLoad(source)
-
-	requireManagerStatusError(t, st)
-	if got != nil {
-		t.Fatal("expected nil configuration")
-	}
 }
 
 func TestConfigManagerOnLoadTriggerFailure(t *testing.T) {
 	source := newManagerTestConfig(t, "source")
+	source.SetString("name", "original")
 	expectedFailure := status.InternalErrorf("load trigger failed")
 
 	trigger := &managerTestTrigger{
-		onLoad: func(_, _ *ConfigView, _ *ConfigWriter) status.Status {
+		prefix: "name",
+		validate: func(_, _ *ConfigView) status.Status {
 			return expectedFailure
 		},
 	}
@@ -538,6 +516,9 @@ func TestConfigManagerOnLoadTriggerFailure(t *testing.T) {
 	if got != nil {
 		t.Fatal("expected nil configuration")
 	}
+	if trigger.applyCalls != 0 {
+		t.Fatalf("Apply calls = %d, want 0", trigger.applyCalls)
+	}
 }
 
 func TestConfigManagerOnChangeWithoutTriggers(t *testing.T) {
@@ -551,14 +532,11 @@ func TestConfigManagerOnChangeWithoutTriggers(t *testing.T) {
 	got, st := m.OnChange(source)
 	requireManagerStatusOK(t, st)
 
-	if got == nil {
-		t.Fatal("expected cloned configuration")
+	if got != source {
+		t.Fatal("OnChange should return the loaded configuration")
 	}
 
 	requireManagerString(t, got, "name", "original")
-
-	got.SetString("name", "changed")
-	requireManagerString(t, source, "name", "original")
 }
 
 func TestConfigManagerOnChangeTrigger(t *testing.T) {
@@ -569,20 +547,17 @@ func TestConfigManagerOnChangeTrigger(t *testing.T) {
 	load.SetString("name", "new")
 
 	trigger := &managerTestTrigger{
-		onUpdate: func(current, incoming *ConfigView, out *ConfigWriter) status.Status {
-			oldValue, st := current.GetString("name")
-			if !st.Ok() {
+		prefix: "name",
+		validate: func(current, incoming *ConfigView) status.Status {
+			if _, st := current.GetString("name"); !st.Ok() {
 				return st
 			}
-
-			newValue, st := incoming.GetString("name")
-			if !st.Ok() {
-				return st
-			}
-
-			out.SetString("previous", oldValue)
-			out.SetString("name", newValue)
-			return status.OkStatus()
+			_, st := incoming.GetString("name")
+			return st
+		},
+		apply: func(current, incoming *ConfigView) {
+			requireManagerString(t, current, "name", "old")
+			requireManagerString(t, incoming, "name", "new")
 		},
 	}
 
@@ -595,20 +570,28 @@ func TestConfigManagerOnChangeTrigger(t *testing.T) {
 	got, st := m.OnChange(load)
 	requireManagerStatusOK(t, st)
 
-	if trigger.updateCalls != 1 {
-		t.Fatalf("OnUpdate calls = %d, want 1", trigger.updateCalls)
+	if trigger.validateCalls != 1 {
+		t.Fatalf("ChangeValidate calls = %d, want 1", trigger.validateCalls)
+	}
+	if trigger.applyCalls != 1 {
+		t.Fatalf("Apply calls = %d, want 1", trigger.applyCalls)
 	}
 
-	requireManagerString(t, got, "previous", "old")
+	if got != load {
+		t.Fatal("OnChange should return the loaded configuration")
+	}
 	requireManagerString(t, got, "name", "new")
 }
 
 func TestConfigManagerOnChangeTriggerFailure(t *testing.T) {
 	online := newManagerTestConfig(t, "online")
+	online.SetString("name", "old")
 	load := newManagerTestConfig(t, "load")
+	load.SetString("name", "new")
 
 	trigger := &managerTestTrigger{
-		onUpdate: func(_, _ *ConfigView, _ *ConfigWriter) status.Status {
+		prefix: "name",
+		validate: func(_, _ *ConfigView) status.Status {
 			return status.InternalErrorf("update trigger failed")
 		},
 	}
@@ -624,6 +607,9 @@ func TestConfigManagerOnChangeTriggerFailure(t *testing.T) {
 	requireManagerStatusError(t, st)
 	if got != nil {
 		t.Fatal("expected nil configuration")
+	}
+	if trigger.applyCalls != 0 {
+		t.Fatalf("Apply calls = %d, want 0", trigger.applyCalls)
 	}
 }
 
@@ -676,6 +662,399 @@ func TestConfigManagerConfigTriggers(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// -----------------------------------------------------------------------------
+// ConfigTrigger execution flow
+// -----------------------------------------------------------------------------
+
+type triggerEvent struct {
+	phase  string
+	prefix string
+}
+
+func newTriggerFlowManager(triggers ...ConfigTrigger) *Manager {
+	return &Manager{
+		bgName:         "background",
+		onlineName:     "online",
+		bgConfig:       NewEngineConfig("background"),
+		Creator:        NewEngineConfig,
+		ConfigRegistry: &managerTestRegistry{triggers: triggers},
+	}
+}
+
+func TestConfigTriggerInitialLoadValidateThenApply(t *testing.T) {
+	var events []triggerEvent
+	var onlineDuringApply ConfigCore
+	var observedDuringApply ConfigCore
+
+	first := &managerTestTrigger{prefix: "app"}
+	second := &managerTestTrigger{prefix: "db"}
+
+	m := newTriggerFlowManager(first, second)
+
+	first.validate = func(online, load *ConfigView) status.Status {
+		events = append(events, triggerEvent{phase: "validate", prefix: "app"})
+		if online != nil {
+			t.Fatal("initial load should pass nil online configuration to ChangeValidate")
+		}
+		requireManagerString(t, load, "app.name", "kumo")
+		return status.OkStatus()
+	}
+	second.validate = func(online, load *ConfigView) status.Status {
+		events = append(events, triggerEvent{phase: "validate", prefix: "db"})
+		if first.applyCalls != 0 || second.applyCalls != 0 {
+			t.Fatal("Apply ran before all triggers were validated")
+		}
+		if online != nil {
+			t.Fatal("initial load should pass nil online configuration to ChangeValidate")
+		}
+		requireManagerString(t, load, "db.host", "localhost")
+		return status.OkStatus()
+	}
+	first.apply = func(_, load *ConfigView) {
+		events = append(events, triggerEvent{phase: "apply", prefix: "app"})
+		onlineDuringApply = m.onlineConfig
+		observedDuringApply = m.observedConfig
+		requireManagerString(t, load, "app.name", "kumo")
+	}
+	second.apply = func(_, load *ConfigView) {
+		events = append(events, triggerEvent{phase: "apply", prefix: "db"})
+		if m.onlineConfig != nil {
+			t.Fatal("onlineConfig was updated before all Apply calls completed")
+		}
+		if m.observedConfig != nil {
+			t.Fatal("observedConfig was updated before all Apply calls completed")
+		}
+		requireManagerString(t, load, "db.host", "localhost")
+	}
+
+	st := m.LoadString("app:\n  name: kumo\ndb:\n  host: localhost\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
+
+	want := []triggerEvent{
+		{phase: "validate", prefix: "app"},
+		{phase: "validate", prefix: "db"},
+		{phase: "apply", prefix: "app"},
+		{phase: "apply", prefix: "db"},
+	}
+	if len(events) != len(want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	for i := range want {
+		if events[i] != want[i] {
+			t.Fatalf("event[%d] = %#v, want %#v", i, events[i], want[i])
+		}
+	}
+
+	if onlineDuringApply != nil {
+		t.Fatal("onlineConfig should be unset while Apply is executing on initial load")
+	}
+	if observedDuringApply != nil {
+		t.Fatal("observedConfig should be unset while Apply is executing on initial load")
+	}
+
+	if m.onlineConfig == nil || m.observedConfig == nil {
+		t.Fatal("onlineConfig and observedConfig should be updated after Apply completes")
+	}
+	requireManagerString(t, m.Online(), "app.name", "kumo")
+	requireManagerString(t, m.Observed(), "db.host", "localhost")
+}
+
+func TestConfigTriggerChangeValidateThenApply(t *testing.T) {
+	var events []triggerEvent
+
+	trigger := &managerTestTrigger{prefix: "app"}
+	m := newTriggerFlowManager(trigger)
+
+	st := m.LoadString("app:\n  name: first\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
+
+	previousOnline := m.onlineConfig
+	previousObserved := m.observedConfig
+
+	trigger.validate = func(online, load *ConfigView) status.Status {
+		events = append(events, triggerEvent{phase: "validate", prefix: "app"})
+		if trigger.applyCalls != 1 {
+			t.Fatalf("Apply calls before change validation = %d, want 1 from initial load", trigger.applyCalls)
+		}
+		requireManagerString(t, online, "app.name", "first")
+		requireManagerString(t, load, "app.name", "second")
+		return status.OkStatus()
+	}
+	trigger.apply = func(online, load *ConfigView) {
+		events = append(events, triggerEvent{phase: "apply", prefix: "app"})
+		if m.onlineConfig != previousOnline {
+			t.Fatal("onlineConfig changed while Apply was executing")
+		}
+		if m.observedConfig != previousObserved {
+			t.Fatal("observedConfig changed while Apply was executing")
+		}
+		requireManagerString(t, online, "app.name", "first")
+		requireManagerString(t, load, "app.name", "second")
+	}
+
+	st = m.ReceiveItem(observe.Item{
+		Standard:  m.observer.Standard(),
+		NewConfig: "app:\n  name: second\n",
+	})
+	requireManagerStatusOK(t, st)
+
+	want := []triggerEvent{
+		{phase: "validate", prefix: "app"},
+		{phase: "apply", prefix: "app"},
+	}
+	if len(events) != len(want) {
+		t.Fatalf("events = %#v, want %#v", events, want)
+	}
+	for i := range want {
+		if events[i] != want[i] {
+			t.Fatalf("event[%d] = %#v, want %#v", i, events[i], want[i])
+		}
+	}
+
+	if m.onlineConfig == previousOnline {
+		t.Fatal("onlineConfig was not updated after Apply completed")
+	}
+	if m.observedConfig == previousObserved {
+		t.Fatal("observedConfig was not updated after Apply completed")
+	}
+	requireManagerString(t, m.Online(), "app.name", "second")
+	requireManagerString(t, m.Observed(), "app.name", "second")
+}
+
+func TestConfigTriggerValidationFailureSkipsApply(t *testing.T) {
+	first := &managerTestTrigger{prefix: "app"}
+	second := &managerTestTrigger{
+		prefix: "db",
+		validate: func(_, _ *ConfigView) status.Status {
+			return status.InternalErrorf("invalid database configuration")
+		},
+	}
+	third := &managerTestTrigger{prefix: "app"}
+
+	m := newTriggerFlowManager(first, second, third)
+
+	st := m.LoadString("app:\n  name: kumo\ndb:\n  host: localhost\n", identity.YamlType)
+	requireManagerStatusError(t, st)
+
+	if first.validateCalls != 1 {
+		t.Fatalf("first ChangeValidate calls = %d, want 1", first.validateCalls)
+	}
+	if second.validateCalls != 1 {
+		t.Fatalf("second ChangeValidate calls = %d, want 1", second.validateCalls)
+	}
+	if third.validateCalls != 0 {
+		t.Fatalf("third ChangeValidate calls = %d, want 0 after abort", third.validateCalls)
+	}
+	if first.applyCalls != 0 || second.applyCalls != 0 || third.applyCalls != 0 {
+		t.Fatalf("Apply calls = %d/%d/%d, want 0/0/0",
+			first.applyCalls, second.applyCalls, third.applyCalls)
+	}
+	if m.onlineConfig != nil || m.observedConfig != nil {
+		t.Fatal("configuration state should remain unset after initial validation failure")
+	}
+}
+
+func TestConfigTriggerValidationAndApplyOrder(t *testing.T) {
+	var events []string
+
+	makeTrigger := func(prefix string) *managerTestTrigger {
+		return &managerTestTrigger{
+			prefix: prefix,
+			validate: func(_, _ *ConfigView) status.Status {
+				events = append(events, "validate:"+prefix)
+				return status.OkStatus()
+			},
+			apply: func(_, _ *ConfigView) {
+				events = append(events, "apply:"+prefix)
+			},
+		}
+	}
+
+	m := newTriggerFlowManager(
+		makeTrigger("app"),
+		makeTrigger("db"),
+		makeTrigger("log"),
+	)
+
+	st := m.LoadString("app: 1\ndb: 2\nlog: 3\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
+
+	want := []string{
+		"validate:app",
+		"validate:db",
+		"validate:log",
+		"apply:app",
+		"apply:db",
+		"apply:log",
+	}
+	if len(events) != len(want) {
+		t.Fatalf("events = %v, want %v", events, want)
+	}
+	for i := range want {
+		if events[i] != want[i] {
+			t.Fatalf("event[%d] = %q, want %q", i, events[i], want[i])
+		}
+	}
+}
+
+func TestConfigTriggerRegisteredTriggersAreCalled(t *testing.T) {
+	app := &managerTestTrigger{prefix: "app"}
+	db := &managerTestTrigger{prefix: "db"}
+	cache := &managerTestTrigger{prefix: "cache"}
+
+	m := newTriggerFlowManager(app, db, cache)
+
+	st := m.LoadString("app:\n  name: kumo\ndb:\n  host: localhost\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
+
+	if app.applyCalls != 1 || db.applyCalls != 1 || cache.applyCalls != 1 {
+		t.Fatalf("initial Apply calls = %d/%d/%d, want 1/1/1",
+			app.applyCalls, db.applyCalls, cache.applyCalls)
+	}
+
+	st = m.ReceiveItem(observe.Item{
+		Standard:  m.observer.Standard(),
+		NewConfig: "app:\n  name: kumo\ndb:\n  host: db.internal\n",
+	})
+	requireManagerStatusOK(t, st)
+
+	if app.validateCalls != 2 || app.applyCalls != 2 {
+		t.Fatalf("app trigger calls validate=%d apply=%d, want 2/2",
+			app.validateCalls, app.applyCalls)
+	}
+	if db.validateCalls != 2 || db.applyCalls != 2 {
+		t.Fatalf("db trigger calls validate=%d apply=%d, want 2/2",
+			db.validateCalls, db.applyCalls)
+	}
+	if cache.validateCalls != 2 || cache.applyCalls != 2 {
+		t.Fatalf("cache trigger calls validate=%d apply=%d, want 2/2",
+			cache.validateCalls, cache.applyCalls)
+	}
+}
+
+func TestConfigTriggerNoRegisteredTriggers(t *testing.T) {
+	m := newTriggerFlowManager()
+
+	st := m.LoadString("app:\n  name: kumo\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
+	requireManagerString(t, m.Online(), "app.name", "kumo")
+
+	st = m.ReceiveItem(observe.Item{
+		Standard:  m.observer.Standard(),
+		NewConfig: "app:\n  name: other\n",
+	})
+	requireManagerStatusOK(t, st)
+	requireManagerString(t, m.Online(), "app.name", "other")
+}
+
+func TestConfigTriggerValidationFailureKeepsPublishedState(t *testing.T) {
+	trigger := &managerTestTrigger{prefix: "app"}
+	m := newTriggerFlowManager(trigger)
+
+	st := m.LoadString("app:\n  name: first\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
+
+	previousOnline := m.onlineConfig
+	previousObserved := m.observedConfig
+
+	trigger.validate = func(_, _ *ConfigView) status.Status {
+		return status.InternalErrorf("rejected change")
+	}
+
+	st = m.ReceiveItem(observe.Item{
+		Standard:  m.observer.Standard(),
+		NewConfig: "app:\n  name: second\n",
+	})
+	requireManagerStatusError(t, st)
+
+	if trigger.applyCalls != 1 {
+		t.Fatalf("Apply calls = %d, want 1 from the successful initial load", trigger.applyCalls)
+	}
+	if m.onlineConfig != previousOnline {
+		t.Fatal("onlineConfig changed after validation failure")
+	}
+	if m.observedConfig != previousObserved {
+		t.Fatal("observedConfig changed after validation failure")
+	}
+	requireManagerString(t, m.Online(), "app.name", "first")
+	requireManagerString(t, m.Observed(), "app.name", "first")
+}
+
+func TestConfigTriggerSharedLoadAndChangeFlow(t *testing.T) {
+	var loadEvents []string
+	var changeEvents []string
+	recording := false
+
+	makeTrigger := func(prefix string) *managerTestTrigger {
+		return &managerTestTrigger{
+			prefix: prefix,
+			validate: func(online, load *ConfigView) status.Status {
+				if recording {
+					changeEvents = append(changeEvents, "validate:"+prefix)
+					if online == nil {
+						t.Fatal("configuration change should pass the current online configuration")
+					}
+				} else {
+					loadEvents = append(loadEvents, "validate:"+prefix)
+					if online != nil {
+						t.Fatal("initial load should pass a nil online configuration")
+					}
+				}
+				if load == nil {
+					t.Fatal("load configuration is nil")
+				}
+				return status.OkStatus()
+			},
+			apply: func(online, load *ConfigView) {
+				if recording {
+					changeEvents = append(changeEvents, "apply:"+prefix)
+					if online == nil {
+						t.Fatal("configuration change should pass the current online configuration")
+					}
+				} else {
+					loadEvents = append(loadEvents, "apply:"+prefix)
+					if online != nil {
+						t.Fatal("initial load should pass a nil online configuration")
+					}
+				}
+				if load == nil {
+					t.Fatal("load configuration is nil")
+				}
+			},
+		}
+	}
+
+	m := newTriggerFlowManager(makeTrigger("app"), makeTrigger("db"))
+
+	st := m.LoadString("app: 1\ndb: 2\n", identity.YamlType)
+	requireManagerStatusOK(t, st)
+
+	recording = true
+	st = m.ReceiveItem(observe.Item{
+		Standard:  m.observer.Standard(),
+		NewConfig: "app: 3\ndb: 4\n",
+	})
+	requireManagerStatusOK(t, st)
+
+	want := []string{
+		"validate:app",
+		"validate:db",
+		"apply:app",
+		"apply:db",
+	}
+	if len(loadEvents) != len(want) || len(changeEvents) != len(want) {
+		t.Fatalf("load events = %v, change events = %v, want %v", loadEvents, changeEvents, want)
+	}
+	for i := range want {
+		if loadEvents[i] != want[i] {
+			t.Fatalf("load event[%d] = %q, want %q", i, loadEvents[i], want[i])
+		}
+		if changeEvents[i] != want[i] {
+			t.Fatalf("change event[%d] = %q, want %q", i, changeEvents[i], want[i])
+		}
 	}
 }
 
