@@ -1,3 +1,5 @@
+
+
 <p align="center">
   <img src="assets/kumo_logo.svg" alt="Kumo" width="156" height="56">
 </p>
@@ -18,6 +20,7 @@ A configuration value lives on one `ConfigCore`. Callers read it through a `Conf
 - **Typed access**: `GetString`, `GetInt`, `GetBool`, `GetFloat`, slice getters, and `GetMap` return a value and a `status.Status`.
 - **Resolution**: `Resolve` walks a subtree and converts environment overrides back to the original value types.
 - **Struct decoding**: Decode a resolved value into an application struct.
+- **Configuration triggers**: Validate and apply configuration changes before notifying the manager to publish the new online configuration.
 
 ## Installation
 
@@ -31,38 +34,38 @@ go get github.com/kumo-go/kconfig
 package main
 
 import (
-	"fmt"
+    "fmt"
 
-	"github.com/kumo-go/kconfig"
+    "github.com/kumo-go/kconfig"
 )
 
 func main() {
-	conf := kconfig.NewManager("background", "application")
+    conf := kconfig.NewManager("background", "application")
 
-	if st := conf.LoadLocalFile("config.yaml"); !st.Ok() {
-		panic(st)
-	}
+    if st := conf.LoadLocalFile("config.yaml"); !st.Ok() {
+        panic(st)
+    }
 
-	online := conf.Online()
+    online := conf.Online()
 
-	name, st := online.GetString("app.name")
-	if !st.Ok() {
-		panic(st)
-	}
+    name, st := online.GetString("app.name")
+    if !st.Ok() {
+        panic(st)
+    }
 
-	port, st := online.GetInt("app.http.port")
-	if !st.Ok() {
-		panic(st)
-	}
+    port, st := online.GetInt("app.http.port")
+    if !st.Ok() {
+        panic(st)
+    }
 
-	debug, st := online.GetBool("app.debug")
-	if !st.Ok() {
-		panic(st)
-	}
+    debug, st := online.GetBool("app.debug")
+    if !st.Ok() {
+        panic(st)
+    }
 
-	fmt.Println("Application:", name)
-	fmt.Println("Port:", port)
-	fmt.Println("Debug:", debug)
+    fmt.Println("Application:", name)
+    fmt.Println("Port:", port)
+    fmt.Println("Debug:", debug)
 }
 ```
 
@@ -107,7 +110,7 @@ conf.BindEnvOrDie("app.database.host", "APP_DATABASE_HOST")
 conf.BindEnvOrDie("app.database.password", "APP_DATABASE_PASSWORD")
 
 if st := conf.LoadLocalFile("config.yaml"); !st.Ok() {
-	panic(st)
+    panic(st)
 }
 
 online := conf.Online()
@@ -137,6 +140,40 @@ go run .
 
 Bound variables replace the matching values. Every other key keeps the value from the file.
 
+## Configuration Triggers
+
+`ConfigTrigger` lets components validate and apply configuration changes.
+
+Both initial loading and subsequent configuration changes follow the same process:
+
+**Change → Apply → Notify**
+
+1. **Change**: Call `ChangeValidate` on every matching trigger. If any validation fails, the operation is aborted and no trigger is applied.
+2. **Apply**: After all validations succeed, call `Apply` on the matching triggers in registration order.
+3. **Notify**: After all triggers finish applying, publish the new configuration as online and update the observed configuration.
+
+```go
+type ConfigTrigger interface {
+    Prefix() string
+
+    ChangeValidate(
+        onlineConf ConfigView,
+        loadConf ConfigView,
+    ) status.Status
+
+    Apply(
+        onlineConf ConfigView,
+        loadConf ConfigView,
+    )
+}
+```
+
+Triggers are selected by `Prefix()`. Only triggers matching the configuration changes are executed.
+
+The new configuration is not published as online until all `Apply` calls have completed. If validation fails, the existing online and observed configurations remain unchanged.
+
+Initial loading and subsequent changes use the same trigger execution process.
+
 ## Reading Values
 
 Read through a `ConfigView`. Getters return the value and a status. A missing key or a type mismatch is a non-OK status.
@@ -165,14 +202,14 @@ online := conf.Online()
 
 name, st := online.GetString("app.name")
 if !st.Ok() {
-	panic(st)
+    panic(st)
 }
 
 port := online.GetIntOrDefault("app.http.port", 8080)
 
 if online.Exists("app.database") {
-	db := online.Sub("app.database")
-	_ = db
+    db := online.Sub("app.database")
+    _ = db
 }
 ```
 
@@ -185,7 +222,7 @@ if online.Exists("app.database") {
 ```go
 resolved, st := conf.Online().Resolve("app")
 if !st.Ok() {
-	panic(st)
+    panic(st)
 }
 ```
 
@@ -193,17 +230,17 @@ Decode the result into a struct:
 
 ```go
 type HTTPConfig struct {
-	Port int `mapstructure:"port"`
+    Port int `mapstructure:"port"`
 }
 
 type AppConfig struct {
-	Name string     `mapstructure:"name"`
-	HTTP HTTPConfig `mapstructure:"http"`
+    Name string     `mapstructure:"name"`
+    HTTP HTTPConfig `mapstructure:"http"`
 }
 
 var app AppConfig
 if err := mapstructure.Decode(resolved, &app); err != nil {
-	panic(err)
+    panic(err)
 }
 ```
 
@@ -229,17 +266,17 @@ A write replaces the previous value. The previous type is not checked. A nil sli
 ```go
 writer, st := conf.BackgroundWriter()
 if !st.Ok() {
-	panic(st)
+    panic(st)
 }
 
 if st := writer.SetString("app.name", "kumo"); !st.Ok() {
-	panic(st)
+    panic(st)
 }
 if st := writer.SetIntIfNotExists("app.http.port", 8080); !st.Ok() {
-	panic(st)
+    panic(st)
 }
 if st := writer.SetStringSlice("app.tags", []string{"api", "worker"}); !st.Ok() {
-	panic(st)
+    panic(st)
 }
 ```
 
@@ -251,9 +288,9 @@ Process-wide write behavior is `kconfig.GConfigOption`. Set it once at startup, 
 
 ```go
 func init() {
-	kconfig.GConfigOption = kconfig.ConfigOption{
-		ImmutablePanic: true,
-	}
+    kconfig.GConfigOption = kconfig.ConfigOption{
+        ImmutablePanic: true,
+    }
 }
 ```
 
@@ -273,7 +310,7 @@ Operations report errors as [`status.Status`](https://github.com/kumo-go/status)
 ```go
 st := conf.LoadLocalFile("config.yaml")
 if !st.Ok() {
-	panic(st)
+    panic(st)
 }
 ```
 
